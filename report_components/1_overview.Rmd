@@ -1,0 +1,87 @@
+---
+output: html_document
+---
+
+# Key Figures {.unlisted .unnumbered}
+
+```{r, fig.width=8, fig.height=2.5}
+df <- tibble::tibble(
+  x = seq(0, 15, 6.5),
+  y = c(rep(0,3)),
+  h = rep(4.25, 3),
+  w = rep(6.25, 3),
+  value = purrr::map_chr(
+    c(sum(agg$new_cases), 
+      sum(agg$new_deaths), 
+      agg %>% 
+        filter(total_cases > 0) %>% 
+        pull(country) %>% 
+        unique() %>% 
+        length()), 
+    scales::comma
+  ),
+  info = c("Confirmed cases",
+           "Deaths",
+           "Countries reporting\ncases"),
+  color = factor(1:3)
+)
+
+ggplot(df, aes(x, y, height = h, width = w, label = info)) +
+  ## Create the tiles using the `color` column
+  geom_tile(aes(fill = color)) +
+  ## Add the numeric values as text in `value` column
+  geom_text(color = "white", fontface = "bold", size = 10,
+            aes(label = value, x = x - 2.9, y = y + 1), hjust = 0) +
+  ## Add the labels for each box stored in the `info` column
+  geom_text(color = "white", fontface = "bold",
+            aes(label = info, x = x - 2.9, y = y - 1), size = 6, hjust = 0) +
+  coord_fixed() +
+  scale_fill_manual(values = c("#0093D5", "#D86422", "#66C2A5")) +
+  labs(title = NULL, x = NULL, y = NULL) +
+  ## Use `geom_text()` to add the icons by specifying the unicode symbol.
+  theme_void() +
+  guides(fill = "none") +
+  scale_y_continuous(expand = expansion(mult = 0)) +
+  scale_x_continuous(expand = expansion(mult = 0)) +
+  theme(plot.margin = margin(t = 0,  # Top margin
+                             r = 0,  # Right margin
+                             b = 0,  # Bottom margin
+                             l = 0)) 
+```
+
+
+# Overview
+
+<!-- Boilerplate text: --> 
+
+This report provides a global overview of DISEASE X epidemiological situation as reported to WHO as of `r format(agg_date, "%d %B %Y")`. The report focuses on laboratory confirmed cases as defined by the WHO’s working case definition published in the [Surveillance, case investigation and contact tracing for DISEASE X interim guidance](){target="_blank"}. Note that countries may use their own case definitions separate from those outlined in the above document. This report should be considered in the context of other WHO information products associated with the [20XX DISEASE X outbreak](){target="_blank"}, and [DISEASE X in general](){target="_blank"}:
+
+- The [Situation Report](){target="_blank"} provides a comprehensive update of the DISEASE X situation and response activities across a variety of domains such as epidemiology, clinical management and communications;
+
+- This global epidemiological report provides in-depth epidemiological information about the DISEASE X situation, based primarily on case report forms provided by Member States to WHO under Article 6 of the International Health Regulations (IHR 2005).
+
+- Links to these products can be see in more detail [at the end of the report.](#links)
+
+Since XX XXX XXXX, cases of DISEASE X have been reported to WHO from **`r length(unique(agg$country))` Member States across `r length(unique(agg$who_region))` WHO regions**. As of `r format(agg_date, "%d %B %Y")` at  17h CEST, a total of **`r scales::comma(sum(agg$new_cases, na.rm = TRUE))` laboratory confirmed cases** and **`r scales::comma(sum(agg$new_deaths, na.rm = TRUE))` death`r ifelse(sum(agg$new_deaths, na.rm = TRUE) == 1, '', 's')`**, have been reported to WHO. 
+
+<!-- Insert text describing unique characteristics of this particular outbreak --> 
+
+<!-- Insert text describing primarily affected groups -->
+
+Confirmation of one case of DISEASE X, in a country, is considered an outbreak. 
+
+WHO assesses the global risk as XX. Regionally, WHO assesses the risk to be XX in the XX Regions... 
+
+<!-- Insert text describing assessment by top-level WHO officials -->
+
+&nbsp;
+
+***
+
+#### {#fns .unnumbered .unlisted}
+
+1. Throughout this document, any use of the word **country** should be considered shorthand for a **country, area, or territory**  
+
+2. All references to Kosovo should be understood to be in the context of the United Nations Security Council resolution 1244 (1999).
+
+***

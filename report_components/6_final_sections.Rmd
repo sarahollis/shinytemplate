@@ -1,0 +1,66 @@
+---
+output: html_document
+---
+
+# Disclaimers
+
+## Data Overview and Visualizations
+
+<!-- Sample text: -->
+
+The WHO 20XX DISEASE X Outbreak: Global Trends report aims to provide frequently updated data visualizations. Caution must be taken when interpreting all data presented, and differences between information products published by WHO, national public health authorities, and other sources using different inclusion criteria and different data cut-off times are to be expected. While steps are taken to ensure accuracy and reliability, all data are subject to continuous verification and change. All counts are subject to variations in case detection, definitions, laboratory testing, and reporting strategies between countries, states and territories. 
+
+WHO makes no warranties or representations regarding the contents, appearance, completeness, technical specifications, or accuracy of the report. WHO disclaims all responsibility relating to, and shall not be liable for, any use of the report, the results of such use, or the reliance thereon.
+
+WHO reserves the right to make updates and changes to the report without notice, and accepts no liability for any errors or omissions in this regard.
+
+The user of the report is responsible for the interpretation and use of the analysis and outputs performed by the report. The submission of content to the report does not imply WHO's approval or endorsement of that content, or that the content is appropriate for any purpose or meets any established standard or requirement
+
+Any designations employed or presentation by the user in its use of the app, including tables and maps, do not imply the expression of any opinion whatsoever on the part of the World Health Organization concerning the legal status of any country, territory, city or area or of its authorities, or concerning the delimitation of its frontiers and boundaries.
+
+All references to Kosovo should be understood to be in the context of the United Nations Security Council resolution 1244 (1999).
+
+A dispute exists between the Governments of Argentina and the United Kingdom of Great Britain and Northern Ireland concerning sovereignty over the Falkland Islands (Malvinas).
+
+## Copyright, Permissions, and Referencing
+
+<!-- Sample text: -->
+
+© World Health Organization 20XX, All rights reserved.
+
+WHO supports open access to the published output of its activities as a fundamental part of its mission and a public benefit to be encouraged wherever possible. Permission from WHO is not required for the use of the WHO DISEASE X Outbreak: Global Trends report or data available for download.
+
+The user shall not, in connection with use of the app, state or imply that WHO endorses or is affiliated with the user, its use of the app, or any content, output, or analysis resulting from or related to the app, or that WHO endorses any entity, organization, company, or product.
+
+The use of the WHO emblem / logo by a user of the report in connection with its use is not permitted.
+For further information, please visit [WHO Copyright, Licencing and Permissions](https://www.who.int/about/who-we-are/publishing-policies/copyright).
+
+Suggested citation: 20XX DISEASE X Outbreak: Global Trends. Geneva: World Health Organization, 20XX Available online: <!-- insert link --> (last cited: [date]).
+
+# Acknowledgements
+
+<!-- Sample text: -->
+
+We gratefully acknowledge the input of national public health staff involved in surveillance activities and data submission to WHO, the European Centre for DISEASE Prevention and Control (ECDC) for the provision of surveillance data collected via the TESSy platform, as well as external partners who contributed additional insights and contextual information on the data.
+
+# Useful links and documentation {#links}
+
+## Global
+
+* [20XX DISEASE X outbreak homepage](){target="_blank"}
+
+* [Latest WHO DISEASE X situation update](){target="_blank"}
+
+* [WHO DISEASE X surveillance guidance](){target="_blank"}
+
+<!-- ## African Region -->
+
+<!-- ## Region of the Americas -->
+
+<!-- ## Eastern Mediterranean Region -->
+
+<!-- ## European Region -->
+
+<!-- ## South-East Asia Region -->
+
+<!-- ## Western Pacific Region -->

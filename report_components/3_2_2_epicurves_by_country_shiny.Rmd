@@ -1,0 +1,47 @@
+---
+output: html_document
+---
+
+### By date of onset and by country
+
+```{r, fig.width=10}
+inputPanel(
+  selectInput(inputId = "country",
+                       label = "Select country:",
+                       choices = sort(unique(ll$country)),
+                       selected = 1),
+  downloadButton("dl_country_ll", label = "Download data", icon = icon("floppy-disk"), style = "margin: 25px")
+)
+```
+
+```{r, fig.width=10, fig.height=5, context = "server"}
+output$country_epicurve <- renderPlot({
+  vis_ll_epicurve(ll %>% 
+                 filter(country == input$country), fill_by = "date_type", plot_title = input$country) +
+    theme(plot.title = element_text(size = 20))
+})
+
+output$dl_country_ll <- downloadHandler(
+  filename = function() {
+    paste0("epicurve_", str_to_lower(input$country), ".csv")
+  },
+  content = function(file) {
+    temp <- vis_ll_epicurve(ll %>% filter(country == input$country), 
+                         fill_by = "date_type", 
+                         return_data = TRUE)
+    
+    temp <- temp %>% 
+      group_by(country, iso3, who_region, who_region_long, date, date_type) %>% 
+      summarise(cases = n()) %>% 
+      rename(reference_date = date) %>% 
+      arrange(country, reference_date) 
+    
+    write_csv(temp, file)
+      
+  }
+)
+```
+
+```{r}
+plotOutput("country_epicurve")
+```

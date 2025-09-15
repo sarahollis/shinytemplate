@@ -1,0 +1,55 @@
+---
+output: html_document
+---
+
+# Detailed case data
+
+Detailed case data are acquired via direct reporting of case based data via WHO Member States. Data from cases are reported according to the WHO minimum dataset under the International Health Regulations (IHR 2005) Article 6, and subsequently aggregated and presented below. Note that completeness of records is variable, meaning denominators for each output may be different from one another. **All of the following is derived from the detailed case data, and as a result, overall numbers may not be reflective of [figures shown with aggregate case numbers](#global).** All detailed cases shown are confirmed cases.
+
+
+## Reporting coverage  {.tabset .tabset-fade .tabset-pills} 
+
+```{r}
+# make a compliance version of agg aligned to regional reporting date
+agg_c <- agg 
+```
+
+
+The detailed case dataset was last updated on `r format(ll_date, "%d %B %Y")`. As of this date, the total number of detailed confirmed cases reported is `r comma(nrow(ll))`, representing **`r percent(nrow(ll) / sum(agg_c$new_cases), accuracy = 0.1)`** of all aggregated cases reported. `r ifelse(params$is_internal, "**Note that in some cases, detailed case reporting may be faster than or misaligned with non-detailed cases due to different reporting streams.**", "")`
+
+The table`r ifelse(params$is_internal, "s", "")` below indicates the reporting coverage between reported aggregated confirmed cases and detailed confirmed cases by countries and per region.
+
+<!-- text detailing different reporting schedules of WHO regions or countries --> 
+
+Total cases shown fully as of `r format(agg_date, '%d %B')` are shown in the [global trends](#global) section.
+
+### Table - Coverage by WHO Region
+
+```{r, reg_compliance, context = 'render'}
+compliance_table_external(agg = agg_c, ll) %>% 
+  compliance_table_external_gt()
+```
+
+<br>
+
+```{r, eval=params$download_button}
+compliance_table_external(agg = agg_c, ll) %>% 
+  mutate(who_region = relabel_who(who_region),
+         perc_rep = round(perc_rep, 3)) %>% 
+  rename(
+    `WHO Region` = who_region,
+    `Total Confirmed Cases` = total_cases, ### UPDATE, as needed
+    `Total Detailed Confirmed Cases` = total_detailed,
+    `% Detailed Cases reported` = perc_rep) %>% 
+  select(-agg_updated) %>% 
+  download_this(
+    output_name = "DISEASE X reporting completeness",
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save",
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```

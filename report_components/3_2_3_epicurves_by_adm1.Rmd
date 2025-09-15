@@ -1,0 +1,86 @@
+---
+output: html_document
+---
+
+### By date of onset and by administrative region (top 10 total cases)
+
+Note different y-axis scales per administrative region
+
+```{r, fig.width=10, context = 'render'}
+# list of administrative regions with most cumulative cases 
+top10_total_adm1 <- ll %>% 
+  group_by(adm1) %>% 
+  summarise(n = n()) %>% 
+  arrange(desc(n)) %>% 
+  head(10)
+
+# epicurve plot
+ll %>% 
+  filter(adm1 %in% top10_total_adm1$adm1) %>% 
+  mutate(adm1 = factor(adm1, levels = top10_total_adm1$adm1), text = glue::glue("{adm1}, {country}")) %>% 
+  vis_ll_epicurve( 
+    fill_by = "date_type", 
+    facet_by = "text", 
+    free_y = TRUE,
+    plot_title = "Top 10 by cumulative cases", 
+    facet_cols = 1,
+    by_week = TRUE
+    )
+```
+
+
+### By date of onset and by administrative region (top 10 cases in the past 21 days)
+
+Note different y-axis scales per administrative region
+
+```{r, fig.width=10, context = 'render'}
+# list of administrative regions with most cases in past 21 days 
+top10_21days_adm1 <- ll %>% 
+  vis_ll_epicurve(return_data = TRUE) %>% 
+  filter(date >= agg_date - days(21)) %>% 
+  group_by(adm1) %>% 
+  summarise(n = n()) %>% 
+  arrange(desc(n)) %>% 
+  head(10)
+
+# epicurve plot
+ll %>% 
+  mutate(date_diagnosis = NA, report_date = NA) %>% ### different vars
+  filter(adm1 %in% top10_21days_adm1$adm1) %>% 
+  mutate(adm1 = factor(adm1, levels = top10_21days_adm1$adm1), text = glue::glue("{adm1}, {country}")) %>% 
+  vis_ll_epicurve( 
+    fill_by = "date_type", 
+    facet_by = "text", 
+    free_y = TRUE,
+    plot_title = "Top 10 by cases in 21 days", 
+    facet_cols = 1,
+    by_week = TRUE
+  )
+```
+
+
+### Epidemic curves by administrative region {.tabset .tabset-dropdown .tabset-fade}
+
+Select administrative region of interest from the dropdown link below:
+
+```{r echo = FALSE, results='asis', fig.width=10}
+agg_nest <- agg %>% 
+  filter(
+    date_reported < this_week, ### UPDATE, as needed
+    total_cases > 0 ### UPDATE, as needed
+    ) %>% 
+  group_by(country, adm1) %>% 
+  nest() %>% 
+  arrange(country, adm1)
+
+for (i in 1:nrow(agg_nest)) {
+  cat("  \n\n")
+  cat("#### ",  agg_nest$country[i], "-", agg_nest$adm1[i], "{.unnumbered}")
+  cat("  \n")
+  temp_plot <- vis_agg_epicurve(agg_nest$data[[i]], by_week = TRUE, plot_title = glue::glue("{agg_nest$adm1[i]}, {agg_nest$country[i]}")) +
+    guides(fill = "none")
+  
+  print(temp_plot)
+  
+}
+```

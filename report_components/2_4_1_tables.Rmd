@@ -1,0 +1,405 @@
+---
+output: html_document
+---
+
+## Tables {.tabset .tabset-fade .tabset-pills}
+
+### Cumulative cases and deaths by WHO Region {#summarytab}
+
+```{r region_summary_table, context = 'render'}
+agg_reg <- agg %>% 
+  mutate(`WHO Region` = who_reg_longnames(who_region)) %>% 
+  group_by(`WHO Region`) %>% 
+  summarise(
+    `Total Confirmed Cases` = sum(new_cases), ### UPDATE, as needed
+    `Total Deaths` = sum(new_deaths), ### UPDATE, as needed
+    `Cases in the last 3 weeks` = sum(new_cases[date_reported >= latest_complete_week - weeks(2) & date_reported <  ceiling_date(latest_complete_week, unit = "week", week_start = 7)]), ### UPDATE, as needed
+    `Cases in the preceding 3 weeks` = sum(new_cases[date_reported >= latest_complete_week - weeks(6) & date_reported < latest_complete_week - weeks(3)]), ### UPDATE, as needed
+    `3-Week % change in cases` = perc_change_na(`Cases in the last 3 weeks`, `Cases in the preceding 3 weeks`) 
+  ) %>% 
+  ungroup() %>% 
+  mutate(across(contains("Total"), ~replace_na(., 0))) %>% 
+  arrange(desc(`Total Confirmed Cases`)) 
+
+agg_reg %>% 
+  bind_rows(
+    summarise(agg_reg, across(c(where(is.numeric), -`3-Week % change in cases`), ~sum(., na.rm = TRUE))) %>% 
+      mutate(
+        `WHO Region` = "Total",
+        `3-Week % change in cases` = perc_change_na(`Cases in the last 3 weeks`, `Cases in the preceding 3 weeks`)
+        )
+    ) %>% 
+  gt(rowname_col = "WHO Region") %>% 
+  tab_header(title = "Total DISEASE X cases, by WHO region", 
+             glue("Data as of {format(agg_date, '%d %b %Y')}")) %>% 
+  theme_who_gt() %>% 
+  data_color(
+    columns = `Total Confirmed Cases`,
+    colors = col_numeric(
+      palette = c("#ffeda0", "#fc4e2a"),
+      domain = c(0, max(agg_reg$`Total Confirmed Cases`, na.rm = TRUE)), na.color = "white"
+    )
+  ) %>% 
+  sub_missing(
+    columns = `3-Week % change in cases`,
+    missing_text = "--"
+  ) %>%
+  data_color(
+    columns = `3-Week % change in cases`,
+    colors = scales::col_numeric(
+      palette = c("#91cf60", "#ffffbf", "#fc8d59"),
+      domain = c(-1, 1),
+      na.color = "#fc8d59"
+    )
+  ) %>% 
+  fmt_number(
+    columns = c(2:6),
+    decimals = 0,
+    use_seps = TRUE
+  ) %>% 
+  fmt_number(
+    columns = `3-Week % change in cases`,
+    decimals = 0, scale_by = 100, pattern = "{x}%", sep_mark = ","
+  ) %>% 
+  tab_style(
+      style = cell_fill(color = "#eeeeee"),
+      locations = cells_body(
+        columns = `3-Week % change in cases`,
+        rows = is.na(`3-Week % change in cases`)
+      )
+    ) %>% 
+  tab_style(
+    style = list(
+      cell_fill(color = "white"),
+      cell_text(color = "black")
+    ),
+    locations = cells_body(rows = `WHO Region` == "Total", columns = c(2:5))
+  ) %>% 
+  tab_footnote(
+    footnote = "Using most recently complete international standard week (Monday - Sunday)",
+    locations = cells_column_labels(c(`Cases in the last 3 weeks`, `3-Week % change in cases`, `Cases in the preceding 3 weeks`))
+  ) %>% 
+  tab_footnote(
+    footnote = glue::glue("{format(latest_complete_week - weeks(2), '%d %b %Y')} to {format(latest_complete_week + days(6), '%d %b %Y')}"),
+    locations = cells_column_labels(c(`Cases in the last 3 weeks`))
+  ) %>% 
+  tab_footnote(
+    footnote = glue::glue("{format(latest_complete_week - weeks(5), '%d %b %Y')} to {format(latest_complete_week - weeks(3) + days(6), '%d %b %Y')}"),
+    locations = cells_column_labels(c(`Cases in the preceding 3 weeks`))
+  ) %>% 
+  tab_footnote(
+    footnote = glue::glue("{format(latest_complete_week - weeks(5), '%d %b %Y')} to {format(latest_complete_week + days(6), '%d %b %Y')}"),
+    locations = cells_column_labels(c(`3-Week % change in cases`))
+  )
+```
+
+<br>
+
+```{r, eval=params$download_button}
+agg_reg %>%
+  mutate(`3-Week % change in cases` = round(`3-Week % change in cases`, 3)) %>% 
+  download_this(
+    output_name = "DISEASE X cases and deaths by WHO region",
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save", 
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```
+
+
+### Cumulative cases and deaths by country
+
+```{r global_summary_table, context = 'render'}
+agg %>% 
+  mutate(new_prob = 0, total_prob = 0) %>% ### different vars
+  rename(date = date_reported, new_conf = new_cases, total_conf = total_cases, new_death = new_deaths, total_death = total_deaths) %>% # var names
+  agg_table() %>% 
+  agg_table_gt(level = "who_region")
+```
+
+<br>
+
+```{r, eval=params$download_button}
+agg %>%   
+  mutate(new_prob = 0, total_prob = 0) %>% ### different vars
+  rename(date = date_reported, new_conf = new_cases, total_conf = total_cases, new_death = new_deaths, total_death = total_deaths) %>% # var names
+  agg_table() %>%
+  select(-last_updated) %>% 
+  rename(Country = country, `WHO Region` = who_region, 
+         `Total Confirmed Cases` = total_conf, `Total Deaths` = total_death) %>% 
+  arrange(Country) %>% 
+  download_this(
+    output_name = "DISEASE X cases and deaths by country",
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save",
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```
+
+
+<!-- ### Recent trends - African Region -->
+
+```{r afro_summary, eval=("AFR" %in% recent_tables$who_region), context = 'render'}
+# recent_tables %>%
+#   filter(str_detect(who_region, "AFR")) %>%
+#   pull(tab) %>%
+#   .[[1]] %>%
+#   tab_options(table.width = "800px", container.width = "850px")
+```
+
+<br>
+
+```{r, eval=(params$download_button & ("AFR" %in% recent_tables$who_region))}
+# recent_tables %>%
+#   filter(str_detect(who_region, "AFR")) %>%
+#   pull(tab_raw) %>%
+#   .[[1]] %>%
+#   select(-date_reported, -population, -change_date) %>%
+#   download_this(
+#     output_name = "Recent cases - African Region",
+#     output_extension = ".csv",
+#     button_label = "Download data as csv",
+#     button_type = "primary",
+#     has_icon = TRUE,
+#     icon = "fa fa-save",
+#     csv2 = FALSE,
+#     self_contained = TRUE
+#   )
+```
+
+
+<!-- ### Recent trends - Region of the Americas -->
+
+```{r amro_summary, eval=("AMR" %in% recent_tables$who_region), context = 'render'}
+# recent_tables %>%
+#   filter(str_detect(who_region, "AMR")) %>%
+#   pull(tab) %>%
+#   .[[1]] %>%
+#   tab_options(table.width = "800px", container.width = "850px")
+```
+
+<br>
+
+```{r, eval=(params$download_button & "AMR" %in% recent_tables$who_region)}
+# recent_tables %>%
+#   filter(str_detect(who_region, "AMR")) %>%
+#   pull(tab_raw) %>%
+#   .[[1]] %>%
+#   select(-date_reported, -population, -change_date) %>%
+#   download_this(
+#     output_name = "Recent cases - Region of the Americas",
+#     output_extension = ".csv",
+#     button_label = "Download data as csv",
+#     button_type = "primary",
+#     has_icon = TRUE,
+#     icon = "fa fa-save",
+#     csv2 = FALSE,
+#     self_contained = TRUE
+#   )
+```
+
+
+<!-- ### Recent trends - Eastern Mediterranean Region -->
+
+```{r emro_summary, eval=("EMR" %in% recent_tables$who_region), context = 'render'}
+# recent_tables %>%
+#   filter(str_detect(who_region, "EMR")) %>%
+#   pull(tab) %>%
+#   .[[1]] %>%
+#   tab_options(table.width = "800px", container.width = "850px")
+```
+
+<br>
+
+```{r, eval=(params$download_button & "EMR" %in% recent_tables$who_region)}
+# recent_tables %>%
+#   filter(str_detect(who_region, "EMR")) %>%
+#   pull(tab_raw) %>%
+#   .[[1]] %>%
+#   select(-date_reported, -population, -change_date) %>%
+#   download_this(
+#     output_name = "Recent cases - Eastern Mediterranean Region",
+#     output_extension = ".csv",
+#     button_label = "Download data as csv",
+#     button_type = "primary",
+#     has_icon = TRUE,
+#     icon = "fa fa-save",
+#     csv2 = FALSE,
+#     self_contained = TRUE
+#   )
+```
+
+
+### Recent trends - European Region
+
+```{r euro_summary, eval=("EUR" %in% recent_tables$who_region), context = 'render'}
+recent_tables %>% 
+  filter(str_detect(who_region, "EUR")) %>% 
+  pull(tab) %>% 
+  .[[1]] %>% 
+  tab_options(table.width = "800px", container.width = "850px")
+```
+
+<br>
+
+```{r, eval=(params$download_button & "EUR" %in% recent_tables$who_region)}
+recent_tables %>% 
+  filter(str_detect(who_region, "EUR")) %>% 
+  pull(tab_raw) %>% 
+  .[[1]] %>% 
+  select(-date, -population, -change_date) %>% 
+  download_this(
+    output_name = "Recent cases - European Region",
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save",
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```
+
+
+<!-- ### Recent trends - South-East Asia Region -->
+
+```{r searo_summary, eval=("SEAR" %in% recent_tables$who_region), context = 'render'}
+# recent_tables %>%
+#   filter(str_detect(who_region, "SEAR")) %>%
+#   pull(tab) %>%
+#   .[[1]] %>%
+#   tab_options(table.width = "800px", container.width = "850px")
+```
+
+<br>
+
+```{r, eval=(params$download_button & "SEAR" %in% recent_tables$who_region)}
+# recent_tables %>%
+#   filter(str_detect(who_region, "SEAR")) %>%
+#   pull(tab_raw) %>%
+#   .[[1]] %>%
+#   select(-date_reported, -population, -change_date) %>%
+#   download_this(
+#     output_name = "Recent cases - South-East Asian Region",
+#     output_extension = ".csv",
+#     button_label = "Download data as csv",
+#     button_type = "primary",
+#     has_icon = TRUE,
+#     icon = "fa fa-save",
+#     csv2 = FALSE,
+#     self_contained = TRUE
+#   )
+```
+
+
+<!-- ### Recent trends - Western Pacific Region -->
+
+```{r wpro_summary, eval=("WPR" %in% recent_tables$who_region), context = 'render'}
+# recent_tables %>%
+#   filter(str_detect(who_region, "WPR")) %>%
+#   pull(tab) %>%
+#   .[[1]] %>%
+#   tab_options(table.width = "800px", container.width = "850px")
+```
+
+<br>
+
+```{r, eval=(params$download_button & "WPR" %in% recent_tables$who_region)}
+# recent_tables %>%
+#   filter(str_detect(who_region, "WPR")) %>%
+#   pull(tab_raw) %>%
+#   .[[1]] %>%
+#   select(-date_reported, -population, -change_date) %>%
+#   download_this(
+#     output_name = "Recent cases - Western Pacific Region",
+#     output_extension = ".csv",
+#     button_label = "Download data as csv",
+#     button_type = "primary",
+#     has_icon = TRUE,
+#     icon = "fa fa-save",
+#     csv2 = FALSE,
+#     self_contained = TRUE
+#   )
+```
+
+
+### Countries reporting cases in the previous 21 days
+
+<!-- adapt timeframe as needed (e.g., incubation period of disease, if known) --> 
+
+```{r, context = 'render'}
+# date of last reported case by country
+agg_last_rep <- agg %>% 
+  mutate(who_region = who_reg_longnames(who_region)) %>%
+  filter(new_cases > 0) %>% ### UPDATE, as needed
+  group_by(who_region, country) %>% 
+  summarise(`Last Reported Case` = max(date_reported), ### UPDATE, as needed
+            `Days Elapsed` = (agg_date - `Last Reported Case`)) %>% 
+  filter(`Days Elapsed` <= 21) %>% 
+  arrange(`Days Elapsed`)
+
+agg_last_rep %>% 
+  gt(groupname_col = "who_region", rowname_col = "country") %>% 
+  tab_header(title = "Days since last reported case", glue::glue("As of {format(agg_date, '%d %b %Y')}")) %>%
+  theme_who_gt() %>% 
+  fmt_date(
+    columns = `Last Reported Case`,
+    date_style = 7
+  )
+```
+
+<br>
+
+```{r, eval=params$download_button}
+agg_last_rep %>% 
+  relocate(country, .before = who_region) %>% 
+  rename(Country = country, `WHO Region` = who_region) %>% 
+  download_this(
+    output_name = "Countries reporting cases in the previous 21 days",
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save",
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```
+
+<br>
+
+# {.unlisted .unnumbered}
+
+&nbsp;
+<br>
+
+```{r, eval=params$download_button}
+agg %>% 
+  group_by(iso3) %>% 
+  mutate(who_region = relabel_who(who_region)) %>% 
+  arrange(who_region, country, date_reported) %>% ### UPDATE, as needed
+  rename(
+    total_confirmed_cases = total_cases, ### UPDATE, as needed
+    total_deaths = total_deaths, ### UPDATE, as needed
+    new_cases = new_cases, ### UPDATE, as needed
+    new_deaths = new_deaths ### UPDATE, as needed
+    ) %>% 
+  download_this(
+    output_name = "DISEASE X cases by country",
+    output_extension = ".csv",
+    button_label = "Download aggregate dataset as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save", 
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```

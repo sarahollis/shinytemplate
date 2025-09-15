@@ -1,0 +1,141 @@
+---
+output: html_document
+---
+
+<br>
+<br>
+
+### Transmission type
+
+```{r, context = 'render'}
+n_trans_case_subgroup <- ll_subgroup %>% 
+  filter(!is.na(transmission), transmission != "UNK") %>% 
+  nrow()
+```
+
+Transmission data were available for **`r scales::comma(n_trans_case_subgroup)`/`r scales::comma(nrow(ll_subgroup))` (`r scales::percent(n_trans_case_subgroup/ nrow(ll_subgroup), 0.1)`)** of cases.
+
+When considering transmission, note that separating transmission via skin-to-skin contact during sex and transmission via bodily fluids is **not** possible. While skin-to-skin contact with lesions remains an important transmission route, mpox virus has been isolated from semen samples and rectal swabs from confirmed cases. 
+
+```{r, fig.width=10}
+inputPanel(
+  selectInput(inputId = "transmission_gender_subgroup",
+              label = "Sex of cases:",
+              choices = c("All", "Female", "Male"),
+              selected = 1),
+  downloadButton("dl_transmission_subgroup", label = "Download data", icon = icon("floppy-disk"), style = "margin: 25px")
+  
+  
+)
+```
+
+```{r, fig.width=10, fig.height=5, context = "server"}
+ll_to_use <- reactive({
+  if (input$transmission_gender_subgroup == "All") {
+    ll_temp <- ll_subgroup
+    plot_note <- ""
+  } else {
+    ll_temp <- ll_subgroup %>% 
+      filter(gender == str_to_upper(input$transmission_gender_subgroup))
+    plot_note <- glue::glue(" ({input$transmission_gender_subgroup} only) ")
+  }
+  
+  return(list(ll_temp, plot_note))
+})
+
+output$trans_subgroup <- renderPlot({
+  
+  
+  vis_categoricals(ll_to_use()[[1]], var = "transmission", 
+                   plot_title = glue::glue("DISEASE X cases{ll_to_use()[[2]]}, by transmission type\n(excluding men who have sex with men)"), 
+                   pal_range = c("#fee0d2", "#de2d26"))
+}, res = 130)
+
+output$dl_transmission_subgroup <- downloadHandler(
+  filename = function() {
+    paste0("epicurve_", str_to_lower(input$transmission_gender_subgroup), ".csv")
+  },
+  content = function(file) {
+    temp <- vis_categoricals(ll_to_use()[[1]], var = "transmission", return_data = TRUE)
+    write_csv(temp, file)
+  }
+)
+```
+
+
+```{r, fig.width=10, fig.height=5}
+plotOutput("trans_subgroup", width = "100%")
+```
+
+
+<br>
+<br>
+
+### Exposure settings
+
+
+```{r, context = 'render'}
+n_exp_case_subgroup <- ll_subgroup %>% 
+  filter(!is.na(exposuresetting), exposuresetting != "UNK") %>% 
+  nrow()
+
+```
+
+Exposure setting data were available for **`r scales::comma(n_exp_case_subgroup)`/`r scales::comma(nrow(ll_subgroup))` (`r scales::percent(n_exp_case_subgroup/ nrow(ll_subgroup), 0.1)`)** of cases that were not men who have sex with men.
+
+Note that multiple exposure settings can be attributed to a single case. Here, differentiation here between _party settings_ and _large events_ is determined by size of the event, although there is no formal size threshold to distinguish the two. 
+
+```{r, fig.width=10}
+inputPanel(
+  selectInput(inputId = "expo_gender_subgroup",
+              label = "Sex of cases:",
+              choices = c("All", "Female", "Male"),
+              selected = 1),
+  downloadButton("dl_expo_subgroup", label = "Download data", icon = icon("floppy-disk"), style = "margin: 25px")
+  
+  
+)
+```
+
+```{r, fig.width=10, fig.height=5, context = "server"}
+
+ll_to_use_expo <- reactive({
+  if (input$expo_gender_subgroup == "All") {
+    ll_temp <- ll_subgroup
+    plot_note <- ""
+  } else {
+    ll_temp <- ll_subgroup %>% 
+      filter(gender == str_to_upper(input$expo_gender_subgroup))
+    plot_note <- glue::glue(" ({input$expo_gender_subgroup} only) ")
+  }
+  
+  return(list(ll_temp, plot_note))
+})
+
+output$expo_subgroup <- renderPlot({
+  
+  
+  vis_categoricals(ll_to_use_expo()[[1]],
+                   plot_title = "Mpox cases{ll_to_use_expo()[[2]]}, by transmission type\n(excluding men who have sex with men)")
+}, width = "100%", res = 100)
+
+output$dl_expo_subgroup <- downloadHandler(
+  filename = function() {
+    paste0("epicurve_", str_to_lower(input$expo_gender_subgroup), ".csv")
+  },
+  content = function(file) {
+    temp <- vis_categoricals(ll_to_use_expo()[[1]], return_data = TRUE)
+    write_csv(temp, file)
+  }
+)
+
+```
+
+
+```{r, fig.width=10, fig.height=5, dpi=300}
+plotOutput("expo_nm", width = "100%")
+
+```
+
+<br>
+<br>

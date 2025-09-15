@@ -1,0 +1,183 @@
+---
+output: html_document
+---
+
+## {.unlisted .unnumbered}
+
+## Trends in cases {.tabset .tabset-fade .tabset-pills} 
+
+Trends in cases are shown for all submitted detailed cases. These are shown by:
+
+1. Date of symptom onset
+2. Date of lab or clinical diagnosis (if date of symptom onset is not available)
+3. Date of reporting (if date of symptom onset and date of diagnosis are not available)
+
+Note that reporting of detailed cases is subject to some delay. The epidemic curves shown are not right censored, and therefore trends in the most recent 1-3 weeks should be interpreted with caution. It should be additionally noted that date of report does not reflect the date of reporting to WHO, but rather reporting to national or regional authorities. 
+
+```{r, echo = FALSE, context = 'render'}
+#delay_df <- vis_reporting_delay(ll, return_data = TRUE)
+```
+
+### Overall by date of symptom onset
+
+```{r, fig.width=10, context = 'render'}
+ll %>% 
+  vis_ll_epicurve(fill_by = "date_type", by_week = TRUE)
+```
+
+```{r, eval=params$download_button}
+ll %>% 
+  vis_ll_epicurve(return_data = TRUE) %>% 
+  filter(case_class == "CONFIRMED") %>% 
+  group_by(country, iso3, who_region, who_region_long, date) %>% 
+  summarise(cases = n()) %>% 
+  rename(reference_date = date) %>% 
+  arrange(country, reference_date) %>% 
+  download_this(
+    output_name = "Epicurve by date of symptom onset", ### UPDATE, as needed
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save",
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```
+
+<br>
+<br>
+
+### By date of onset and by WHO region
+
+```{r, fig.width=10}
+ll %>% 
+  vis_ll_epicurve(facet_by = "who_region_long", facet_cols = 1, by_week = TRUE) +
+  theme(legend.position = "none")
+```
+
+
+```{r, eval=params$download_button}
+ll %>% 
+  vis_ll_epicurve(return_data = TRUE) %>% 
+  filter(case_class == "CONFIRMED") %>% 
+  group_by(country, iso3, who_region, who_region_long, date, date_type) %>% 
+  summarise(cases = n()) %>% 
+  rename(reference_date = date) %>% 
+  arrange(country, reference_date) %>% 
+  download_this(
+    output_name = "Epicurve by date of symptom onset and by WHO Region", ### UPDATE, as needed
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save",
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```
+
+<br>
+<br>
+
+### By date of onset and by country (top 10 total cases)
+
+Note different y-axis scales per country.
+
+```{r, fig.width=10, context = 'render'}
+# list of countries with most cumulative cases 
+top10_total <- ll %>% 
+  group_by(country) %>% 
+  summarise(n = n()) %>% 
+  arrange(desc(n)) %>% 
+  head(10)
+
+# epicurve plot
+ll %>% 
+  filter(country %in% top10_total$country) %>% 
+  mutate(country = factor(country, levels = top10_total$country)) %>% 
+  vis_ll_epicurve( 
+    fill_by = "date_type", 
+    facet_by = "country", 
+    free_y = TRUE,
+    plot_title = "Top 10 by cumulative cases", 
+    facet_cols = 1,
+    by_week = TRUE
+    )
+```
+
+
+```{r, eval=params$download_button}
+ll %>% 
+  filter(country %in% top10_total$country) %>% 
+  vis_ll_epicurve(return_data = TRUE) %>% 
+  filter(case_class == "CONFIRMED") %>% 
+  group_by(country, iso3, who_region, who_region_long, date, date_type) %>% 
+  summarise(cases = n()) %>% 
+  rename(reference_date = date) %>% 
+  arrange(country, reference_date) %>% 
+  download_this(
+    output_name = "Epicurve by date of symptom onset and by country - Top 10 by cumulative cases", ### UPDATE, as needed
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save",
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```
+
+<br> 
+<br>
+
+### By date of onset and by country (top 10 cases in the past 21 days)
+
+Note different y-axis scales per country.
+
+```{r, fig.width=10, context = 'render'}
+# list of countries with most cases in past 21 days 
+top10_21days <- ll %>% 
+  vis_ll_epicurve(return_data = TRUE) %>% 
+  filter(date >= agg_date - days(21)) %>% 
+  group_by(country) %>% 
+  summarise(n = n()) %>% 
+  arrange(desc(n)) %>% 
+  head(10)
+
+# epicurve plot
+ll %>% 
+  mutate(date_diagnosis = NA, report_date = NA) %>% ### different vars
+  filter(country %in% top10_21days$country) %>% 
+  mutate(country = factor(country, levels = top10_21days$country)) %>% 
+  vis_ll_epicurve( 
+    fill_by = "date_type", 
+    facet_by = "country", 
+    free_y = TRUE,
+    plot_title = "Top 10 by cases in 21 days", 
+    facet_cols = 1,
+    by_week = TRUE
+  )
+```
+
+```{r, eval=params$download_button}
+ll %>% 
+  filter(country %in% top10_21days$country) %>% 
+  mutate(country = factor(country, levels = top10_21days$country)) %>% 
+  vis_ll_epicurve(return_data = TRUE) %>% 
+  filter(case_class == "CONFIRMED") %>% 
+  group_by(country, iso3, who_region, who_region_long, date, date_type) %>% 
+  summarise(cases = n()) %>% 
+  rename(reference_date = date) %>% 
+  arrange(country, reference_date) %>% 
+  download_this(
+    output_name = "Epicurve by date of symptom onset and by country - Top 10 by cases in past 21 days",
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save",
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```

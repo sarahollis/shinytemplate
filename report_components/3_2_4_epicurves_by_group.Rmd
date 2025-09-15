@@ -1,0 +1,41 @@
+---
+output: html_document
+---
+
+### By date of onset and by age group
+
+Note different y-axis scales per age group
+
+```{r, fig.width=10, fig.height=10, context = 'render'}
+ll %>% 
+  vis_ll_epicurve(
+    fill_by = "age_years",
+    by_week = TRUE,
+    clustered = FALSE,
+    facet_by = "age_years",
+    free_y = TRUE, 
+    facet_cols = 1
+    ) +
+  theme(legend.position = "none")
+```
+
+```{r, eval=params$download_button}
+ll %>% 
+  vis_ll_epicurve(return_data = TRUE) %>% 
+  filter(case_class == "CONFIRMED") %>% 
+  count(age_years, date) %>%
+  na.omit() %>% 
+  rename(age_group = age_years,
+         cases = n) %>% 
+  mutate(age_group = replace(age_group, age_group == 65, "65+")) %>% 
+  download_this(
+    output_name = "Epicurve by date of symptom onset and by age group",
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save",
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```

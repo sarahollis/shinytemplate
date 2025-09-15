@@ -1,0 +1,195 @@
+---
+output: html_document
+---
+
+
+```{r}
+sfs <- pull_who_adm0()
+
+sfs <- sfs %>% 
+  modify(.f = ~sf::st_transform(.x, 4326))
+
+if (params$zoom_maps) {
+  affected_iso3 <- agg %>% 
+  arrange(date_reported) %>% ### UPDATE, as needed
+  group_by(iso3) %>% ### UPDATE, as needed
+  slice(n()) %>% 
+  filter(total_cases > 0) %>% 
+  pull(iso3) ### UPDATE, as needed
+  
+  bbox <- sfs$adm0 %>% 
+  filter(iso_3_code %in% affected_iso3) %>% 
+  sf::st_bbox() 
+} else {
+  bbox <- data.frame(xmin = NA, xmax = NA, ymin = NA, ymax = NA)
+}
+```
+
+
+## Maps {.tabset .tabset-fade .tabset-pills}
+
+Note: Maps can be clicked to view on a larger scale
+
+### Cumulative cases
+
+```{r global_map, fig.width=11.8, fig.height=7.2, context='render', out.extra='class=\"zoom\"'}
+cases_sf <- left_join(
+  sfs$adm0,
+  agg %>% 
+    group_by(iso3) %>% 
+    filter(date_reported == max(date_reported)) %>% ### UPDATE, as needed
+    ungroup(),
+  by = c("iso_3_code" = "iso3") ### UPDATE, as needed
+) %>% 
+  mutate(case_bin = bin_numbers(replace_na(total_cases, 0), ### UPDATE, as needed
+                                breaks = c(0, 1, 10, 100, 500, 1000))) ### UPDATE, as needed
+
+ggplot() +
+  geom_sf_who_poly(data = cases_sf, aes(fill = case_bin)) +
+  scale_fill_manual(values = c("white", '#ffffcc','#a1dab4','#41b6c4','#2c7fb8','#253494'),
+                    name = "Confirmed cases", drop = FALSE) +
+  labs(title = "Confirmed cases of DISEASE X", 
+       subtitle = glue::glue("as of {format(agg_date, '%d %B %Y')}")) +
+  who_map_pipeline(sf = sfs) +
+  coord_sf(xlim = c(bbox$xmin, bbox$xmax), ylim = c(bbox$ymin, bbox$ymax), expand = params$zoom_maps, lims_method = ifelse(params$zoom_maps, "box", "cross")) + 
+  theme(panel.background = element_rect(fill = "#beebf4")) 
+```
+
+
+```{r, eval=params$download_button}
+agg %>% 
+  group_by(iso3) %>% 
+  filter(date_reported == max(date_reported)) %>% ### UPDATE, as needed
+  ungroup() %>% 
+  mutate(who_region_long = relabel_who(who_region)) %>% 
+  relocate(who_region_long, .after = who_region) %>% 
+  select(c(-date_reported, -contains("new"))) %>% ### UPDATE, as needed
+  arrange(country) %>% 
+  download_this(
+    output_name = glue("Total confirmed DISEASE X cases by country as of {format(agg_date, '%d %b %Y')}"),
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save", 
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```
+
+
+### Cases in the past 3 weeks
+
+```{r weekly_map, fig.width=11.8, fig.height=7.2, context = 'render', out.extra='class=\"zoom\"'}
+agg_map_week <- agg_recent %>%
+  filter(date_reported >= recent_start + weeks(9),  ### UPDATE, as needed
+         date_reported <= ceiling_date(latest_complete_week, unit = "week", week_start = 7)) %>% ### UPDATE, as needed
+  group_by(country, iso3, who_region) %>%
+  summarise(total_cases = sum(new_cases, na.rm = TRUE)) %>% ### UPDATE, as needed
+  mutate(total_cases = ifelse(total_cases < 0, 0, total_cases)) %>% ### UPDATE, as needed
+  ungroup()
+
+cases_week_sf_recent <- left_join(
+  sfs$adm0,
+  agg_map_week,
+  by = c("iso_3_code" = "iso3")
+) %>%
+  mutate(case_bin = bin_numbers(replace_na(total_cases, 0))) ### UPDATE, as needed
+
+ggplot() +
+  geom_sf_who_poly(data = cases_week_sf_recent, aes(fill = case_bin)) +
+  scale_fill_manual(values = c("white", '#ffffd4','#fed98e','#fe9929','#d95f0e','#993404'),
+                    drop = FALSE,
+                    name = "Confirmed cases") +
+  labs(title = "Confirmed cases of DISEASE X, past three weeks",
+       subtitle = glue("from {format(recent_start + weeks(9), '%d %B')} to {format(ceiling_date(latest_complete_week, unit = 'week', week_start = 7), '%d %B %Y')}, data as of {format(agg_date, '%d %B %Y')}")) +
+  who_map_pipeline(sf = sfs) +
+  coord_sf(xlim = c(bbox$xmin, bbox$xmax), ylim = c(bbox$ymin, bbox$ymax), expand = params$zoom_maps, lims_method = "box") + 
+  theme(panel.background = element_rect(fill = "#beebf4")) 
+```
+
+
+```{r, eval=params$download_button}
+agg_map_week %>% 
+  mutate(who_region_long = relabel_who(who_region)) %>% 
+  relocate(who_region_long, .after = who_region) %>% 
+  arrange(country) %>% 
+  download_this(
+    output_name = glue("Total confirmed DISEASE X cases by country as of week of {format(latest_complete_week, '%d %b %Y')}"),
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save", 
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```
+
+
+### Three-week change in cases
+
+```{r change_map, fig.width=11.8, fig.height=7.2, context = 'render', out.extra='class=\"zoom\"'}
+agg_change_week_recent <- agg_recent %>%
+  filter(date_reported >= latest_complete_week - weeks(5), ### UPDATE, as needed
+         date_reported <= ceiling_date(latest_complete_week, unit = "week", week_start = 7)) %>% ### UPDATE, as needed
+  mutate(date_cutoff = ifelse(date_reported >= latest_complete_week - weeks(2), 1, 0)) %>% ### UPDATE, as needed
+  group_by(country, who_region, iso3) %>%
+  summarise(
+    case_old = sum(new_cases[date_cutoff == 0], na.rm = TRUE), ### UPDATE, as needed
+    case_new = sum(new_cases[date_cutoff == 1], na.rm = TRUE) ### UPDATE, as needed
+    ) %>%
+  ungroup() %>%
+  mutate(perc_change = perc_change_na(case_new, case_old))
+
+ramp_pal <- rev(c('#d7191c','#fdae61','#ffffbf','#a6d96a','#1a9641'))
+
+change_levs <- c(
+  "No cases in prior 3 weeks", "Decreasing by 50%+","Decreasing by 10-50%",
+  "Limited change (-10-10%)", "Increasing by 10-50%", "Increasing by 50%+"
+)
+
+cases_pc_sf_recent <- left_join(
+  sfs$adm0,
+  agg_change_week_recent,
+  by = c("iso_3_code" = "iso3")
+) %>%
+  mutate(perc_change_bin = case_when(
+    is.na(perc_change) ~ "No cases in prior 3 weeks",
+    perc_change < -0.5 ~ "Decreasing by 50%+",
+    perc_change < -0.1 ~ "Decreasing by 10-50%",
+    perc_change < 0.1 ~ "Limited change (-10-10%)",
+    perc_change < 0.5 ~ "Increasing by 10-50%",
+    perc_change < Inf ~ "Increasing by 50%+"
+  ) %>%
+    factor(levels = change_levs))
+
+ggplot() +
+  geom_sf_who_poly(data = cases_pc_sf_recent, aes(fill = perc_change_bin)) + 
+  scale_fill_manual(values = c("white", ramp_pal),
+                    breaks = change_levs,
+                    drop = FALSE,
+                    name = "Percent change") +
+  labs(title = "Three-week percentage change in DISEASE X cases",
+       subtitle = glue::glue("from {format(latest_complete_week - weeks(5), '%d %B')} to {format(latest_complete_week, '%d %B %Y')}, data as of {format(agg_date, '%d %B %Y')}")) +
+  who_map_pipeline(sf = sfs) +
+  coord_sf(xlim = c(bbox$xmin, bbox$xmax), ylim = c(bbox$ymin, bbox$ymax), expand = params$zoom_maps, lims_method = "box") + 
+  theme(panel.background = element_rect(fill = "#beebf4")) 
+```
+
+
+```{r, eval=params$download_button}
+agg_change_week_recent %>% 
+  transmute(country, who_region = relabel_who(who_region), case_new, perc_change) %>% 
+  arrange(who_region, country) %>% 
+  download_this(
+    output_name = glue("Total confirmed DISEASE X cases by country as of week of {format(latest_complete_week, '%d %b %Y')}"),
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save", 
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```

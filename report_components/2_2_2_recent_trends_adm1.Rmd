@@ -1,0 +1,18 @@
+---
+output: html_document
+---
+
+### Top 10 administrative regions (cases)
+
+Epidemic curve shown for cases reported up to `r format(ceiling_date(latest_complete_week, unit = 'week', week_start = 7), '%d %B %Y')` to avoid showing incomplete weeks of data. Note different y-axis scales.
+
+```{r , fig.width=8, context = 'render'}
+vis_agg_epicurve(agg_recent %>% 
+                   filter(date_reported <= ceiling_date(latest_complete_week, unit = "week", week_start = 7), ### UPDATE, as needed
+                          adm1 %in% top10_rec_adm1$adm1) %>% 
+                   mutate(adm1 = factor(adm1, levels = top10_rec_adm1$adm1), text = glue::glue("{adm1}, {country}")),
+                 start_date = recent_start,
+                 fill_by = "text", by_week = TRUE) +
+  facet_wrap(~text, ncol = 1, scales = "free_y") +
+  guides(fill = "none")
+```

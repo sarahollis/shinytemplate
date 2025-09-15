@@ -1,0 +1,226 @@
+---
+output: html_document
+---
+
+## Case profile {.tabset .tabset-fade .tabset-pills} 
+
+```{r get_agesex, context = 'render'}
+sex <- table(tolower(ll$gender))
+male_percent <- percent(sex[["male"]]/(sex[["male"]] + sex[["female"]]), 0.1)
+female_percent <- percent(sex[["female"]]/(sex[["male"]] + sex[["female"]]), 0.1)
+age <- quantile(ll$age_years, c(0.25, 0.5, 0.75), na.rm = TRUE)
+
+as_cross <- ll %>% 
+  mutate(age_group = bin_numbers(age_years, c(0, 18, 45, 65))) %>% 
+  select(age_group, gender) %>% 
+  filter(gender %in% c("MALE", "FEMALE"), !is.na(age_group))
+
+hws <- ll %>% filter(health_worker == "YES")
+
+children <- ll %>% 
+  filter(age_years < 18)
+
+young_children <- ll %>% 
+  filter(age_years < 5)
+
+women <- ll %>% 
+  filter(gender == "FEMALE")
+
+top_reg_women <- women$who_region %>% 
+  table() %>% 
+  sort(decreasing = TRUE) 
+
+top_reg_children <- children$who_region %>% 
+  table() %>% 
+  sort(decreasing = TRUE) 
+```
+
+<!-- The following outputs reflect various demographic characteristics in confirmed DISEASE X cases. **Note that these data are only derived from detailed case data, and as a result, total numbers of cases and deaths may differ from those reported via aggregate case data where reporting is not fully aligned.**  -->
+
+Key features of these cases are as follows:
+
+- **`r male_percent` (`r sex[["male"]]`/`r sex[["male"]]+sex[["female"]]`)** of cases with available data are male, the median age is **`r round(age[[2]], 0)` years (IQR: `r round(age[[1]], 0)` - `r round(age[[3]], 0)`)**.
+
+- Of all cases with available data, **`r female_percent` (`r sex[["female"]]`/`r sex[["male"]]+sex[["female"]]`)** are female.
+
+- Of the **`r comma(nrow(filter(ll, !is.na(age_years))))`** cases where age was available, there were **`r nrow(children)` (`r percent(nrow(children) / nrow(filter(ll, !is.na(age_years))), 0.1)`)** cases reported aged **0-17**, out of which **`r nrow(young_children)` (`r percent(nrow(young_children) / nrow(filter(ll, !is.na(age_years))), 0.1)`)** were aged **0-4:**
+
+  - The majority of cases aged 0-17 are reported from the **`r relabel_who(names(top_reg_children))[1]` (`r top_reg_children[[1]]`
+/`r sum(top_reg_children)`; `r percent(top_reg_children[[1]] / sum(top_reg_children))`).**
+
+- **`r nrow(hws)`** cases were reported to be **health workers**. However, most were infected in the community and further investigation is ongoing to determine whether the remaining infection was due to occupational exposure.
+
+### Demographic Information
+
+Note that the proportions shown below should be interpreted with caution. When considering some variables, it is **more likely that a yes response will be obtained when compared to a no response after consideration of true proportions of these factors.** This is most likely to be true for variables where reported answers can only be _yes_ or _no_, such as health worker status, travel history, hospitalisation, ICU, and death.
+
+```{r, context = 'render'}
+## update following package release
+# prepare data
+count_df <- vis_ll_epicurve(ll, return_data = TRUE) %>%
+  select(health_worker, travel_history,
+         hospitalised, icu, outcome)
+
+case_prof_df <- process_case_profile(count_df)
+
+# format table
+case_prof_df %>%
+  gt(case_prof_df, rowname_col = " ") %>%
+  tab_header(title = "Case profiles", glue::glue("As of {format(ll_date, '%B %d %Y')}")) %>%
+  tab_spanner(label = "Reported values", columns = c("Yes", "No")) %>%
+  theme_who_gt() %>%
+  fmt_percent(ends_with("_pct"), decimals = 1) %>%
+  fmt_number(
+    columns = c(2:3),
+    decimals = 0
+  ) %>% 
+  cols_merge_n_pct(col_n = Yes, col_pct = Yes_pct, autohide = TRUE) %>%
+  cols_merge_n_pct(col_n = No, col_pct = No_pct, autohide = TRUE) %>%
+  tab_footnote(
+    footnote = "May be hospitalised for isolation or medical treatment",
+    locations = cells_stub(rows = "Hospitalised")
+  ) %>%
+  tab_footnote(
+    footnote = "Note given true proportions of variables, yes reporting may be common than no reporting",
+    locations = cells_column_spanners()
+  )
+```
+
+<br>
+
+```{r, eval=params$download_button}
+# case_prof_df %>% 
+#   download_this(
+#     output_name = "DISEASE X case profiles",
+#     output_extension = ".csv",
+#     button_label = "Download data as csv",
+#     button_type = "primary",
+#     has_icon = TRUE,
+#     icon = "fa fa-save",
+#     csv2 = FALSE,
+#     self_contained = TRUE
+#   )
+```
+
+<br>
+<br>
+
+### Age-sex pyramid
+
+```{r vis_agesex, context = 'render'}
+vis_agesex(ll)
+```
+
+```{r, eval=params$download_button}
+vis_agesex(ll, return_data = TRUE) %>%
+  ungroup() %>% 
+  mutate(n = abs(n)) %>% 
+  rename(sex = gender,
+         cases = n) %>% 
+  arrange(desc(sex)) %>%
+  download_this(
+    output_name = "DISEASE X cases age-sex pyramid",
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save",
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```
+
+<br>
+<br>
+
+### Age-sex pyramid by region
+
+Note that only regions with 50 or more cases with age and sex information are shown. Note different x-axis scales.
+
+```{r, context = 'render'}
+vis_agesex(ll, facet_by = "who_region_long")
+```
+
+```{r, eval=params$download_button}
+vis_agesex(ll, return_data = TRUE, facet_by = "who_region_long") %>%
+  ungroup() %>% 
+  mutate(n = abs(n)) %>% 
+  rename(sex = gender,
+         cases = n) %>% 
+  arrange(desc(sex)) %>%
+  download_this(
+    output_name = "DISEASE X cases age-sex pyramid by WHO region",
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save",
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```
+
+<br>
+<br>
+
+### Age-sex pyramid (Hospitalised cases)
+
+Note that some cases represented below may be hospitalised for isolation rather than treatment purposes.
+
+```{r vis_agesex_hosp, context = 'render'}
+vis_agesex(ll %>% filter(grepl("^Y", hospitalised) & hospitalised != "YISOL"), 
+           col_pal = c("#d8b365", "#5ab4ac"))
+```
+
+```{r, eval=params$download_button}
+vis_agesex(ll  %>% filter(grepl("^Y", hospitalised) & hospitalised != "YISOL"),
+           return_data = TRUE) %>%
+  ungroup() %>% 
+  mutate(n = abs(n)) %>% 
+  rename(sex = gender,
+         cases = n) %>% 
+  arrange(desc(sex)) %>%
+  download_this(
+    output_name = "DISEASE X hospitalised age-sex pyramid",
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save",
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```
+
+<br>
+<br>
+
+### Age-sex pyramid (ICU cases)
+
+Note that some cases represented below may be hospitalised for isolation rather than treatment purposes.
+
+```{r vis_agesex_icu, context = 'render'}
+vis_agesex(ll %>% filter(icu == "YES"), 
+           col_pal = c("#fc8d62", "#e78ac3"))
+```
+
+```{r, eval=params$download_button}
+vis_agesex(ll  %>% filter(icu == "YES"),
+           return_data = TRUE) %>%
+  ungroup() %>% 
+  mutate(n = abs(n)) %>% 
+  rename(sex = gender,
+         cases = n) %>% 
+  arrange(desc(sex)) %>%
+  download_this(
+    output_name = "DISEASE X icu age-sex pyramid",
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save",
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```
+

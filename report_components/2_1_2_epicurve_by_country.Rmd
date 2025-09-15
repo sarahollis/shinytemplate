@@ -1,0 +1,45 @@
+---
+output: html_document
+---
+
+### By country {.tabset .tabset-dropdown .tabset-fade}
+
+```{r echo = FALSE, results='asis', fig.width=10}
+agg_nest <- agg %>% 
+  filter(
+    date_reported < this_week, ### UPDATE, as needed
+    total_cases > 0 ### UPDATE, as needed
+    ) %>% 
+  group_by(country) %>% 
+  nest() %>% 
+  arrange(country)
+
+for (i in 1:nrow(agg_nest)) {
+  cat("  \n\n")
+  cat("#### ",  agg_nest$country[i], "{.unnumbered}")
+  cat("  \n")
+  temp_plot <- vis_agg_epicurve(agg_nest$data[[i]], by_week = TRUE, plot_title = agg_nest$country[i]) +
+    guides(fill = "none")
+  
+  print(temp_plot)
+  
+}
+```
+
+
+```{r, eval=params$download_button}
+agg %>% 
+  filter(date_reported < this_week) %>% ### UPDATE, as needed
+  mutate(who_region = relabel_who(who_region)) %>% 
+  arrange(country) %>% 
+  download_this(
+    output_name = "Aggregated DISEASE X case data",
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save", 
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```

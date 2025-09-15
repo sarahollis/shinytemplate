@@ -1,0 +1,219 @@
+---
+output: html_document
+---
+
+<!-- ### Table - African Region -->
+
+```{r, afro_compliance, context = 'render'}
+# compliance_table_internal(agg = agg_c %>% 
+#                    filter(str_detect(who_region, "AFR")), ll) %>%  
+#   compliance_table_internal_gt()
+```
+
+<!-- <br> --> 
+
+```{r, eval=params$download_button}
+# compliance_table_internal(agg = agg_c %>% 
+#                    filter(str_detect(who_region, "AFR")), ll) %>%  
+#   mutate(who_region = relabel_who(who_region),
+#          perc_rep = round(perc_rep, 3)) %>% 
+#   rename(Country = country,
+#          `WHO Region` = who_region,
+#          `Total Confirmed Cases` = total_conf, ### UPDATE, as needed
+#          `Total Detailed Confirmed Cases` = total_detailed,
+#          `% Detailed Cases reported` = perc_rep) %>% 
+#   select(-agg_updated, -ll_updated) %>% 
+#   download_this(
+#     output_name = "mpox reporting completeness - African Region",
+#     output_extension = ".csv",
+#     button_label = "Download data as csv",
+#     button_type = "primary",
+#     has_icon = TRUE,
+#     icon = "fa fa-save",
+#     csv2 = FALSE,
+#     self_contained = TRUE
+#   )
+```
+
+<!-- <br> -->
+<!-- <br> -->
+
+<!-- ### Table - Region of the Americas --> 
+
+```{r, amro_compliance, context = 'render'}
+# compliance_table_internal(agg = agg_c %>% 
+#                    filter(str_detect(who_region, "AMR")), ll) %>%  
+#   compliance_table_internal_gt()
+```
+
+<br>
+
+```{r, eval=params$download_button}
+# compliance_table_internal(agg = agg_c %>% 
+#                    filter(str_detect(who_region, "AMR")), ll) %>%  
+#   mutate(who_region = relabel_who(who_region),
+#          perc_rep = round(perc_rep, 3)) %>% 
+#   rename(Country = country,
+#          `WHO Region` = who_region,
+#          `Total Confirmed Cases` = total_conf, ### UPDATE, as needed
+#          `Total Detailed Confirmed Cases` = total_detailed,
+#          `% Detailed Cases reported` = perc_rep) %>% 
+#   select(-agg_updated, -ll_updated) %>% 
+#   download_this(
+#     output_name = "DISEASE X reporting completeness - Region of the Americas",
+#     output_extension = ".csv",
+#     button_label = "Download data as csv",
+#     button_type = "primary",
+#     has_icon = TRUE,
+#     icon = "fa fa-save",
+#     csv2 = FALSE,
+#     self_contained = TRUE
+#   )
+```
+
+<!-- <br> --> 
+<!-- <br> --> 
+
+<!-- ### Table - Eastern Mediterranean Region --> 
+
+```{r, emro_compliance, context = 'render'}
+# compliance_table_internal(agg = agg_c %>% 
+#                    filter(str_detect(who_region, "EMR")), ll) %>%  
+#   compliance_table_internal_gt()
+```
+
+<!-- <br> --> 
+
+```{r, eval=params$download_button}
+# compliance_table_internal(agg = agg_c %>% 
+#                    filter(str_detect(who_region, "EMR")), ll) %>%  
+#   mutate(who_region = relabel_who(who_region),
+#          perc_rep = round(perc_rep, 3)) %>% 
+#   rename(Country = country,
+#          `WHO Region` = who_region,
+#          `Total Confirmed Cases` = total_conf, ### UPDATE, as needed
+#          `Total Detailed Confirmed Cases` = total_detailed,
+#          `% Detailed Cases reported` = perc_rep) %>% 
+#   select(-agg_updated, -ll_updated) %>% 
+#   download_this(
+#     output_name = "DISEASE X reporting completeness - Eastern Mediterranean Region",
+#     output_extension = ".csv",
+#     button_label = "Download data as csv",
+#     button_type = "primary",
+#     has_icon = TRUE,
+#     icon = "fa fa-save",
+#     csv2 = FALSE,
+#     self_contained = TRUE
+#   )
+```
+
+<!-- <br> --> 
+<!-- <br> --> 
+
+### Table - European Region
+
+```{r, euro_compliance, context = 'render'}
+compliance_table_internal(agg = agg_c %>% 
+                   filter(str_detect(who_region, "EUR")), ll) %>%  
+  compliance_table_internal_gt()
+```
+
+<br>
+
+```{r, eval=params$download_button}
+compliance_table_internal(agg = agg_c %>% 
+                   filter(str_detect(who_region, "EUR")), ll) %>%  
+  mutate(who_region = relabel_who(who_region),
+         perc_rep = round(perc_rep, 3)) %>% 
+  rename(Country = country,
+         `WHO Region` = who_region,
+         `Total Confirmed Cases` = total_cases, ### UPDATE, as needed
+         `Total Detailed Confirmed Cases` = total_detailed,
+         `% Detailed Cases reported` = perc_rep) %>% 
+  select(-agg_updated, -ll_updated) %>% 
+  download_this(
+    output_name = "DISEASE X reporting completeness - European Region",
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save",
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```
+
+<!-- <br> -->
+<!-- <br> -->
+
+<!-- ### Table - South-East Asia Region --> 
+
+```{r, searo_compliance, context = 'render'}
+# compliance_table_internal(agg = agg_c %>% 
+#                    filter(str_detect(who_region, "SEAR")), ll) %>%  
+#   compliance_table_internal_gt()
+```
+
+<!-- <br>  --> 
+
+```{r, eval=params$download_button}
+# compliance_table_internal(agg = agg_c %>% 
+#                    filter(str_detect(who_region, "SEAR")), ll) %>%  
+#   mutate(who_region = relabel_who(who_region),
+#          perc_rep = round(perc_rep, 3)) %>% 
+#   rename(Country = country,
+#          `WHO Region` = who_region,
+#          `Total Confirmed Cases` = total_conf, ### UPDATE, as needed
+#          `Total Detailed Confirmed Cases` = total_detailed,
+#          `% Detailed Cases reported` = perc_rep) %>% 
+#   select(-agg_updated, -ll_updated) %>% 
+#   download_this(
+#     output_name = "DISEASE X reporting completeness - South-East Asia Region",
+#     output_extension = ".csv",
+#     button_label = "Download data as csv",
+#     button_type = "primary",
+#     has_icon = TRUE,
+#     icon = "fa fa-save",
+#     csv2 = FALSE,
+#     self_contained = TRUE
+#   )
+```
+
+<!-- <br> --> 
+<!-- <br> --> 
+
+<!-- ### Table - Western Pacific Region --> 
+
+```{r, wpro_compliance, context = 'render'}
+# compliance_table_internal(agg = agg %>% 
+#                    filter(str_detect(who_region, "WPR")), ll) %>%  
+#   compliance_table_internal_gt()
+```
+
+<!-- <br> --> 
+
+```{r, eval=params$download_button}
+# compliance_table_internal(agg = agg_c %>% 
+#                    filter(str_detect(who_region, "WPR")), ll) %>%  
+#   mutate(who_region = relabel_who(who_region),
+#          perc_rep = round(perc_rep, 3)) %>% 
+#   rename(Country = country,
+#          `WHO Region` = who_region,
+#          `Total Confirmed Cases` = total_conf, ### UPDATE, as needed
+#          `Total Detailed Confirmed Cases` = total_detailed,
+#          `% Detailed Cases reported` = perc_rep) %>% 
+#   select(-agg_updated, -ll_updated) %>% 
+#   download_this(
+#     output_name = "DISEASE X reporting completeness - Western Pacific Region",
+#     output_extension = ".csv",
+#     button_label = "Download data as csv",
+#     button_type = "primary",
+#     has_icon = TRUE,
+#     icon = "fa fa-save",
+#     csv2 = FALSE,
+#     self_contained = TRUE
+#   )
+```
+
+<!-- <br> --> 
+<!-- <br> --> 

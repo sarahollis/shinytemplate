@@ -1,0 +1,62 @@
+---
+output: html_document
+---
+
+### Epidemic curve by country
+
+Epidemic curve shown for cases reported up to `r format(ceiling_date(latest_complete_week, "week", week_start = 7), '%d %b %Y')` to avoid showing incomplete weeks of data. In general, trends should be interpreted with caution, as the majority of countries do not report cases on a daily basis.
+
+```{r, fig.width=10, context = 'render'}
+inputPanel(
+  selectInput(inputId = "country_agg",
+                       label = "Select country:",
+                       choices = sort(filter(agg, date_reported < ceiling_date(latest_complete_week, "week", week_start = 7)) %>% ### UPDATE, as needed
+                                        pull(country) %>% 
+                                        unique()),
+                       selected = 1),
+  downloadButton("dl_country_agg", label = "Download data", icon = icon("floppy-disk"), style = "margin: 25px")
+)
+```
+
+
+```{r, fig.width=10, fig.height=5, context = "server"}
+output$country_epicurve_agg <- renderPlot({
+  vis_agg_epicurve(agg %>% 
+                     filter(
+                       date_reported < ceiling_date(latest_complete_week, "week", week_start = 7), ### UPDATE, as needed
+                       country == input$country_agg
+                       ),
+                   by_week = TRUE, plot_title = input$country_agg) +
+    guides(fill = "none") +
+    theme(plot.title = element_text(size = 20))
+})
+
+output$dl_country_agg <- downloadHandler(
+  filename = function() {
+    paste0("epicurve_", str_to_lower(input$country_agg), ".csv")
+  },
+  content = function(file) {
+    temp <- vis_agg_epicurve(agg %>% 
+                               filter(date_reported < ceiling_date(latest_complete_week, unit = "weeks", week_start = 7), ### UPDATE, as needed
+                                      country == input$country_agg),
+                             by_week = TRUE, return_data = TRUE)
+    
+    temp <- temp %>% 
+      transmute(
+        country = input$country_agg,
+        week = floor_date(date_reported, unit = "weeks", week_start = 1), ### UPDATE, as needed
+        iso_week = glue("{year(week)}-{isoweek(week)}"),
+        who_region_long,
+        cases = new_cases) %>% ### UPDATE, as needed
+      arrange(country, week_start) 
+    
+    write_csv(temp, file)
+    
+  }
+)
+```
+
+
+```{r, context = 'render'}
+plotOutput("country_epicurve_agg")
+```

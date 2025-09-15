@@ -1,0 +1,26 @@
+---
+output: html_document
+---
+
+### Epidemic curves by country {#ap1 .tabset .tabset-dropdown .tabset-fade}
+
+Select country of interest from the dropdown link below:
+
+```{r echo = FALSE, results='asis', fig.width=10}
+ll_nest <- ll %>% 
+  group_by(country) %>% 
+  nest() %>% 
+  arrange(country) %>% 
+  filter(country %in% unique(agg$country))
+
+for (i in 1:nrow(ll_nest)) {
+  cat("  \n\n")
+  cat("#### ", ll_nest$country[i], "{.unnumbered}")
+  cat("  \n")
+  temp_plot <- vis_ll_epicurve(ll_nest$data[[i]],
+                               col_pal = who_palette("qual1"), fill_by = "date_type", 
+                               plot_title = paste0("Epidemic curve - ", ll_nest$country[i]))
+  print(temp_plot)
+
+}
+```

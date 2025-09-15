@@ -1,0 +1,169 @@
+---
+output: html_document
+---
+
+## Symptomatology {.tabset .tabset-fade .tabset-pills} 
+
+```{r get_symptoms, context = 'render'}
+symptoms <- ll %>% 
+  vis_symptoms(return_data = TRUE) %>%
+  rename(n_all = n, value_all = value) %>% 
+  arrange(desc(value_all)) %>% 
+  left_join(
+    vis_symptoms(ll %>% filter(gender == "MALE"), return_data = TRUE) %>%
+      rename(n_male = n, value_male = value), by = "name"
+  ) %>% 
+    left_join(
+    vis_symptoms(ll %>% filter(gender == "FEMALE"), return_data = TRUE) %>%
+      rename(n_female = n, value_female = value), by = "name"
+  ) 
+```
+
+Although most cases in current outbreaks have presented with mild disease symptoms, DISESASE X may cause severe disease in certain population groups.
+
+Among the cases who reported at least one symptom, the most common symptom is **`r str_to_lower(symptoms$name[1])`** and is reported in **`r percent(symptoms$value_all[1])`** of cases with at least one reported symptom. Note that identifying true denominators for symptomatology is difficult due to a general lack of negative reporting and symptom definitions that may vary between countries' reporting systems.
+
+A bar chart and table showing symptoms is shown below. Here _any rash_ refers to one or more rash symptoms (systemic, oral, genital, or unknown location), and _any lymphadenopathy_ refers to either general or local lymphadenopathy.
+
+### Bar chart - Symptoms {.tabset .tabset-fade .tabset-pills}
+
+#### All cases {.unlisted .unnumbered}
+
+```{r vis_symptoms, fig.height = 5.5, context = 'render', fig.width=8}
+vis_symptoms(ll)
+```
+
+```{r, eval=params$download_button}
+vis_symptoms(ll, return_data = TRUE) %>% 
+  rename(Symptom = name,
+         Number = n,
+         Percent = value) %>% 
+  mutate(
+    Number = as.integer(Number),
+    Percent = round(Percent, 3)
+  ) %>% 
+  arrange(desc(Number)) %>% 
+  download_this(
+    output_name = "DISEASE X symptoms",
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save",
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```
+
+
+#### Male cases {.unlisted .unnumbered}
+
+```{r vis_symptoms_male, fig.height = 5.5, context = 'render', fig.width=8}
+vis_symptoms(ll %>% filter(gender == "MALE"))
+```
+
+```{r, eval=params$download_button}
+vis_symptoms(ll %>% filter(gender == "MALE"), return_data = TRUE) %>% 
+  rename(Symptom = name,
+         Number = n,
+         Percent = value) %>% 
+  mutate(
+    Number = as.integer(Number),
+    Percent = round(Percent, 3)
+  ) %>% 
+  arrange(desc(Number)) %>% 
+  download_this(
+    output_name = "DISEASE X symptoms male",
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save",
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```
+
+
+#### Female cases {.unlisted .unnumbered}
+
+```{r vis_symptoms_female, fig.height = 5.5, context = 'render', fig.width=8}
+vis_symptoms(ll %>% filter(gender == "FEMALE"))
+```
+
+```{r, eval=params$download_button}
+vis_symptoms(ll %>% filter(gender == "FEMALE"), return_data = TRUE) %>% 
+  rename(Symptom = name,
+         Number = n,
+         Percent = value) %>% 
+  mutate(
+    Number = as.integer(Number),
+    Percent = round(Percent, 3)
+  ) %>% 
+  arrange(desc(Number)) %>% 
+  download_this(
+    output_name = "DISEASE X symptoms female",
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save",
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```
+
+
+### Table - Symptoms
+
+```{r, symp_table, context = 'render'}
+symptoms %>% 
+  mutate(
+    across(starts_with("n_"), as.integer),
+    across(starts_with("value_"), ~round(., 3))
+  ) %>% 
+  rename(
+    Symptom = name,
+    All = n_all,
+    Male = n_male,
+    Female = n_female
+  ) %>% 
+  gt(rowname_col = "Symptom") %>% 
+  tab_header(title = "Summary of symptoms", glue::glue("As of {format(ll_date, '%d %b %Y')}")) %>% 
+  theme_who_gt() %>% 
+  fmt_number(columns = c(All, Male, Female), sep_mark = ",", decimals = 0) %>% 
+  fmt_percent(columns = starts_with("value_"), decimals = 1) %>% 
+  cols_merge_n_pct(col_n = All, col_pct = value_all, autohide = TRUE) %>% 
+  cols_merge_n_pct(col_n = Male, col_pct = value_male, autohide = TRUE) %>% 
+  cols_merge_n_pct(col_n = Female, col_pct = value_female, autohide = TRUE) 
+```
+
+
+```{r, eval=params$download_button}
+symptoms %>% 
+  mutate(
+    across(starts_with("n_"), as.integer),
+    across(starts_with("value_"), ~round(., 3))
+  ) %>% 
+  rename(
+    Symptom = name,
+    pct_all = value_all,
+    pct_male = value_male,
+    pct_female = value_female,
+  ) %>% 
+  download_this(
+    output_name = "DISEASE X cases by transmission type (non-MSM)",
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save",
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```
+
+## {.unlisted .unnumbered}
+&nbsp;
+
+***

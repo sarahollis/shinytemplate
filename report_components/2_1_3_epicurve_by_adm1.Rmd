@@ -1,0 +1,45 @@
+---
+output: html_document
+---
+
+### Top 10 administrative regions (cases)
+
+Epidemic curve shown for cases reported up to `r format(ceiling_date(latest_complete_week, unit = "week", week_start = 7), '%d %B %Y')` to avoid showing incomplete weeks of data. Note different y-axis scales.
+
+```{r , fig.width=8, context = 'render'}
+vis_agg_epicurve(agg %>% 
+                   filter(date_reported <= ceiling_date(latest_complete_week, unit = "week", week_start = 7), ### UPDATE, as needed
+                          adm1 %in% top10_adm1_df$adm1) %>% 
+                   mutate(adm1 = factor(adm1, levels = top10_adm1_df$adm1),
+                          text = glue::glue("{adm1}, {country}")),
+                 fill_by = "text", by_week = TRUE) +
+  facet_wrap(~text, ncol = 1, scales = "free_y") +
+  guides(fill = "none")
+```
+
+
+### By administrative region {.tabset .tabset-dropdown .tabset-fade}
+
+Select administrative region of interest from the dropdown link below:
+
+```{r echo = FALSE, results='asis', fig.width=10}
+agg_nest <- agg %>% 
+  filter(
+    date_reported < this_week, ### UPDATE, as needed
+    total_cases > 0 ### UPDATE, as needed
+    ) %>% 
+  group_by(country, adm1) %>% 
+  nest() %>% 
+  arrange(country, adm1)
+
+for (i in 1:nrow(agg_nest)) {
+  cat("  \n\n")
+  cat("#### ",  agg_nest$country[i], "-", agg_nest$adm1[i], "{.unnumbered}")
+  cat("  \n")
+  temp_plot <- vis_agg_epicurve(agg_nest$data[[i]], by_week = TRUE, plot_title = glue::glue("{agg_nest$adm1[i]}, {agg_nest$country[i]}")) +
+    guides(fill = "none")
+  
+  print(temp_plot)
+  
+}
+```

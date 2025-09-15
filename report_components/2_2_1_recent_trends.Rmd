@@ -1,0 +1,238 @@
+---
+output: html_document
+---
+
+```{r}
+# define start date of recent period
+recent_start <- latest_complete_week - weeks(11)
+
+# recent cases
+agg_recent <- agg %>% 
+  filter(date_reported >= recent_start) ### UPDATE, as needed
+
+# calculate recent stats
+cases_recent <- sum(agg_recent$new_cases, na.rm = TRUE) ### UPDATE, as needed
+deaths_recent <- sum(agg_recent$new_deaths, na.rm = TRUE) ### UPDATE, as needed
+
+# peak in weekly cases by country
+peak_df <- agg %>% 
+  group_by(week = floor_date(date_reported, unit = "week", 1)) %>% ### UPDATE, as needed
+  summarise(total_cases = sum(new_cases, na.rm = TRUE)) %>% ### UPDATE, as needed
+  ungroup() %>% 
+  filter(total_cases == max(total_cases)) ### UPDATE, as needed
+
+# tables of recent cases by WHO region 
+recent_tables <- agg %>%
+  group_by(who_region) %>% 
+  rename(new_conf = new_cases, date = date_reported) %>% ### var names (UPDATE following whotools release)
+  nest() %>% 
+  mutate(
+    tab_raw = purrr::map(data,
+              ~recent_perc_change(.x, as_of_date = max(agg$date_reported), top_x = 100)),
+    tab = purrr::map(tab_raw, recent_perc_change_gt)
+  )
+
+# top 10 countries (recent cases)
+top10_rec_country <- agg_recent %>% 
+  group_by(country) %>% 
+  summarise(total_cases = sum(new_cases, na.rm = TRUE)) %>% ### UPDATE, as needed
+  ungroup() %>% 
+  arrange(desc(total_cases)) %>% ### UPDATE, as needed
+  slice(1:10) 
+
+top10_rec_adm1 <- agg_recent %>% 
+  group_by(country, adm1) %>% 
+  summarise(total_cases = sum(new_cases, na.rm = TRUE)) %>% ### UPDATE, as needed
+  ungroup() %>% 
+  arrange(desc(total_cases)) %>% ### UPDATE, as needed
+  slice(1:10) 
+
+# recent cases by WHO region
+reg_recent <- agg_recent %>% 
+  group_by(who_region = relabel_who(who_region)) %>% 
+  summarise(
+    total_cases = sum(new_cases, na.rm = TRUE), ### UPDATE, as needed
+    total_deaths = sum(new_deaths, na.rm = TRUE) ### UPDATE, as needed
+    ) %>% 
+  arrange(desc(total_cases)) ### UPDATE, as needed
+```
+
+
+## Recent trends {.tabset .tabset-fade .tabset-pills}
+
+In recent months, the number of cases reported weekly has declined substantially from the global peak of **`r comma(peak_df$total_cases[1])` cases observed in the week of `r format(peak_df$week, '%d %B %Y')`**. In the last twelve weeks (`r format(recent_start, '%d %b %Y')` - `r format(ceiling_date(latest_complete_week, unit = "week", week_start = 7), '%d %b %Y')`):
+
+- On average, at the global level, **`r comma(round(cases_recent / 12, 1))` cases have been observed weekly.**
+
+- The most affected region was the **`r reg_recent$who_region[1]`**, where **`r comma(reg_recent$total_cases[1])` cases and `r comma(reg_recent$deaths[1])` deaths** have been reported. This is followed by the **`r reg_recent$who_region[2]` (`r comma(reg_recent$total_cases[2])` cases, `r comma(reg_recent$deaths[2])` deaths)**, and the **`r reg_recent$who_region[3]` (`r comma(reg_recent$total_cases[3])` cases, `r comma(reg_recent$deaths[3])` deaths)**
+
+### Global (cases)
+
+Epidemic curve shown for cases reported up to `r format(ceiling_date(latest_complete_week, unit = "week", week_start = 7), '%d %B %Y')` to avoid showing incomplete weeks of data.
+
+```{r, fig.width=8, fig.height=4.5, context = 'render'}
+vis_agg_epicurve(agg_recent %>% 
+                   filter(date_reported <= ceiling_date(latest_complete_week, unit = "week", week_start = 7)), ### UPDATE, as needed
+                 start_date = recent_start,
+                 by_week = TRUE)
+```
+
+
+```{r, eval=params$download_button}
+agg_recent %>% 
+  filter(date_reported <= ceiling_date(latest_complete_week, unit = "week", week_start = 7)) %>% ### UPDATE, as needed
+  group_by(week = floor_date(date_reported, unit = "week", week_start = 1), iso_week = glue("{year(week)}-{isoweek(week)}")) %>% ### UPDATE, as needed
+  summarise(
+    new_cases = sum(new_cases, na.rm = TRUE), ### UPDATE, as needed
+    new_deaths = sum(new_deaths, na.rm = TRUE) ### UPDATE, as needed
+    ) %>% 
+  ungroup() %>% 
+  arrange(week) %>% 
+  mutate(
+    pct_change_conf_cases = round(perc_change_na(new_cases, lag(new_cases, 1)) * 100, 1), ### UPDATE, as needed
+    pct_change_deaths = round(perc_change_na(new_deaths, lag(new_deaths, 1)) * 100, 1) ### UPDATE, as needed
+    ) %>% 
+  download_this(
+    output_name = "Aggregated DISEASE X case data",
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save", 
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```
+
+### Global (deaths)
+
+Epidemic curve shown for deaths reported up to `r format(ceiling_date(latest_complete_week, unit = "week", week_start = 7), '%d %B %Y')` to avoid showing incomplete weeks of data.
+
+```{r , fig.width=8, fig.height=4.5, context = 'render'}
+death_df %>% 
+  filter(date_reported <= ceiling_date(latest_complete_week, "week", week_start = 7)) %>%
+  mutate(date_reported = floor_date(date_reported, "week", week_start = 1)) %>% 
+  vis_agg_epicurve(fill_by = "who_region_long", start_date = recent_start, by_week = TRUE, var = "new_deaths") +
+  guides(fill = guide_legend(nrow = 2, byrow = TRUE)) +
+  theme(plot.margin = unit(c(0.2, 1, 0.2, 0.2), units = "cm"))
+```
+
+
+```{r, eval=params$download_button}
+death_df %>% 
+  filter(date_reported <= ceiling_date(latest_complete_week, unit = "week", week_start = 7), date_reported >= recent_start) %>% ### UPDATE, as needed
+  arrange(who_region, date_reported) %>% ### UPDATE, as needed
+  group_by(who_region = who_reg_longnames(who_region), week = floor_date(date_reported, unit = "week", week_start = 1)) %>% ### UPDATE, as needed
+  summarise(new_deaths = sum(new_deaths, na.rm = TRUE)) %>% ### UPDATE, as needed
+  ungroup() %>% 
+  group_by(who_region) %>% 
+  summarize(week, new_deaths, total_deaths = cumsum(new_deaths)) %>% ### UPDATE, as needed
+  download_this(
+    output_name = "Aggregated DISEASE X deaths by WHO region",
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save", 
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```
+
+
+### By WHO Region (cases)
+
+Epidemic curve shown for cases reported up to `r format(ceiling_date(latest_complete_week, unit = "week", week_start = 7), '%d %B %Y')` to avoid showing incomplete weeks of data. Note different y-axis scales.
+
+```{r , fig.width=8, context = 'render'}
+vis_agg_epicurve(agg_recent %>%
+                   filter(date_reported <= ceiling_date(latest_complete_week, unit = "week", week_start = 7)), ### UPDATE, as needed
+                 start_date = recent_start,
+                 by_week = TRUE) +
+  facet_wrap(~who_region_long, ncol = 1, scales = "free_y") +
+  guides(fill = "none")
+```
+
+
+```{r, eval=params$download_button}
+agg_recent %>% 
+  filter(date_reported <= ceiling_date(latest_complete_week, unit = "week", week_start = 7), date_reported >= recent_start) %>% ### UPDATE, as needed
+  group_by(
+    week = floor_date(date_reported, unit = "week", week_start = 1), ### UPDATE, as needed
+    iso_week = glue("{year(week)}-{isoweek(week)}"), 
+    who_region = who_reg_longnames(who_region)
+    ) %>% 
+  summarise(
+    new_cases = sum(new_cases, na.rm = TRUE), ### UPDATE, as needed
+    new_deaths = sum(new_deaths, na.rm = TRUE) ### UPDATE, as needed
+    ) %>% 
+  ungroup() %>% 
+  group_by(who_region) %>% 
+  arrange(who_region, week) %>% 
+  mutate(
+    pct_change_conf_cases = round(perc_change_na(new_cases, lag(new_cases, 1)) * 100, 1), ### UPDATE, as needed
+    pct_change_deaths = round(perc_change_na(new_deaths, lag(new_deaths, 1)) * 100, 1) ### UPDATE, as needed
+    ) %>% 
+  download_this(
+    output_name = "Aggregated DISEASE X case data",
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save", 
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```
+
+
+### Top 10 countries (cases)
+
+Epidemic curve shown for cases reported up to `r format(ceiling_date(latest_complete_week, unit = "week", week_start = 7), '%d %B %Y')` to avoid showing incomplete weeks of data. Note different y-axis scales.
+
+```{r , fig.width=8, context = 'render'}
+vis_agg_epicurve(agg_recent %>% 
+                   filter(date_reported <= ceiling_date(latest_complete_week, unit = "week", week_start = 7), ### UPDATE, as needed
+                          country %in% top10_rec_country$country) %>% 
+                   mutate(country = factor(country, levels = top10_rec_country$country)),
+                 start_date = recent_start,
+                 fill_by = "country", by_week = TRUE) +
+  facet_wrap(~country, ncol = 1, scales = "free_y") +
+  guides(fill = "none")
+```
+
+
+```{r, eval=params$download_button}
+agg_recent %>% 
+  filter(
+    date_reported <= ceiling_date(latest_complete_week, unit = "week", week_start = 7), ### UPDATE, as needed
+    country %in% top10_rec_country$country
+    ) %>%
+  group_by(
+    week = floor_date(date_reported, unit = "week", week_start = 1), ### UPDATE, as needed
+    iso_week = glue("{year(week)}-{isoweek(week)}"), 
+    country, 
+    iso3
+    ) %>% 
+  summarise(
+    new_cases = sum(new_cases, na.rm = TRUE), ### UPDATE, as needed
+    new_deaths = sum(new_deaths, na.rm = TRUE) ### UPDATE, as needed
+    ) %>% 
+  ungroup() %>% 
+  group_by(country) %>% 
+  arrange(country, week) %>% 
+  mutate(
+    pct_change_conf_cases = round(perc_change_na(new_cases, lag(new_cases, 1)) * 100, 1), ### UPDATE, as needed
+    pct_change_deaths = round(perc_change_na(new_deaths, lag(new_deaths, 1)) * 100, 1) ### UPDATE, as needed
+    ) %>% 
+  download_this(
+    output_name = "Aggregated DISEASE X case data",
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save", 
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```

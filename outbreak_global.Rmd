@@ -1,0 +1,543 @@
+---
+title: "`r paste0('20XX Disease X Outbreak:<br>Global Trends')`"
+author: "World Health Organization"
+date: "`r paste('Produced on', format(Sys.Date(), '%d %B %Y'))`"
+output:
+  html_document:
+    self-contained: true
+    toc: true
+    toc_float: true
+    toc_collapsed: true
+    toc_depth: 3
+    number_sections: true
+    theme: lumen
+    includes:
+      in_header: header.html
+runtime: html
+params:
+  is_internal: true
+  download_new_data: true 
+  as_of_date: !r as.Date("2023-03-27") # !r Sys.Date() # If publishing RETROSPECTIVELY, change this
+  time_zone: "Europe/Berlin" # complete list here: OlsonNames()
+  adm_level: "adm1" #adm0, adm1
+  zoom_maps: true
+  download_button: false
+resource_files:
+  - data/external/report_data.rds
+  - inst/img/WHO_logo.png
+  - R/funcs
+  - rsconnect
+---
+
+```{r, include=FALSE, context = "setup"}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  echo = FALSE,
+  warning = FALSE,
+  message = FALSE
+)
+```
+
+
+```{css zoom-lib-src, echo = FALSE}
+script src = "https://ajax.googleapis.com/ajax/libs/jquery/3.4.1/jquery.min.js"
+```
+
+
+```{js zoom-jquery, echo = FALSE}
+ $(document).ready(function() {
+    $('body').prepend('<div class=\"zoomDiv\"><img src=\"\" class=\"zoomImg\"></div>');
+    // onClick function for all plots (img's)
+    $('img.zoom').click(function() {
+      $('.zoomImg').attr('src', $(this).attr('src')).css({width: '1200px'});
+      $('.zoomDiv').css({opacity: '1', width: 'auto', border: '1px solid white', borderRadius: '5px', position: 'fixed', top: '50%', left: '50%', marginRight: '-50%', transform: 'translate(-50%, -50%)', boxShadow: '0px 0px 50px #888888', zIndex: '50', overflow: 'auto', maxHeight: '100%'});
+    });
+    // onClick function for zoomImg
+    $('img.zoomImg').click(function() {
+      $('.zoomDiv').css({opacity: '0', width: '0%'}); 
+    });
+  });
+```
+
+
+```{css, echo=FALSE}
+.header-section-number::after {
+content: ".";
+}
+
+h2 {
+font-size: 23px !important;
+}
+
+h3 {
+font-size: 18px !important;
+}
+
+body {
+font-size: 16px !important;
+}
+
+.zoomDiv {
+  opacity: 0;
+  position:absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 50;
+  transform: translate(-50%, -50%);
+  box-shadow: 0px 0px 50px #888888;
+  max-height:100%; 
+  overflow: scroll;
+}
+
+.zoomImg {
+  width: 1200px;
+}
+```
+
+
+```{r, echo=FALSE}
+htmltools::img(src = knitr::image_uri(file.path(here::here("inst/img/WHO_logo.png"))), 
+               alt = 'logo', 
+               style = 'position:absolute; top:0; right:0; padding:10px; width:25%')
+```
+
+
+```{r setup, include=FALSE, context = "setup"}
+# set time zone
+Sys.setenv(TZ = params$time_zone)
+
+# load required packages (install if not already)
+require(here)
+require(tidyverse)
+require(magrittr)
+require(janitor)
+require(lubridate)
+require(glue)
+require(scales)
+require(gt)
+require(knitr)
+require(rmarkdown)
+require(shiny)
+require(shinyjs)
+require(shinydashboard)
+require(shinydashboardPlus)
+require(gsheet)
+require(downloadthis)
+require(devtools)
+require(remotes)
+
+# load WHO packages (install if not already)
+require(phifunc)
+require(whomapper)
+#if (!require(whotools)) remotes::install_github("whocov/whotools")
+require(whotools)
+#if (!require(xmartpull)) remotes::install_github("whocov/xmartpull") 
+require(xmartpull)
+
+# load projections packages (install if not already)
+
+# load custom functions
+purrr::walk(list.files(here("R/funcs"), full.names = TRUE, pattern = ".R$"), source)
+```
+
+
+```{r data, context = "data"}
+# download new data or read in existing data
+if (params$download_new_data) {
+  all_data <- download_all_data(as_of = params$as_of_date, agg = "V_DAY_AGG",  # "DAY_AGG_GLOBAL_VALIDATED", 
+                                ll = "V_LINELIST", agg_date_var = date_reported) 
+} else {
+  file_path <- here::here("data", ifelse(params$is_internal, "internal", "external"), "report_data.rds") 
+  if (file.exists(file_path)) {
+    all_data <- read_rds(file_path)
+  } else {
+    all_data <- download_all_data()
+    write_rds(all_data, file_path)
+  }
+}
+
+# align var names
+if ("date_reported" %in% names(all_data$agg)) { ### 
+  agg <- all_data$agg 
+} else {
+  agg <- all_data$agg %>% 
+    rename(date_reported = date_report)
+}
+
+# load aggregate data
+if ((params$as_of_date == Sys.Date()) 
+    & now() < ymd_hms(glue("{Sys.Date()} 17:00:00"))) {
+  agg <- agg %>% 
+    filter(date_reported < params$as_of_date) ### UPDATE, as needed
+} else {
+  agg <- agg %>% 
+    filter(date_reported <= params$as_of_date) ### UPDATE, as needed
+}
+
+# remove countries reporting without cases
+agg <- agg %>% 
+  filter(total_cases > 0)
+
+# standardize country/adm1 names
+if (params$adm_level == "adm1") {
+  agg <- agg %>% 
+    mutate(across(any_of(c("country", "adm1")), \(x) str_to_title(x))) 
+} else {
+  agg <- agg %>% 
+    mutate(country = str_to_title(country))
+}
+
+
+# load line list data
+if ((params$as_of_date == Sys.Date()) 
+    & now() < ymd_hms(glue("{Sys.Date()} 17:00:00"))) {
+  ll <- all_data$ll %>% 
+    filter(date_onset < params$as_of_date) ### UPDATE, as needed
+} else {
+  ll <- all_data$ll %>% 
+    filter(date_onset <= params$as_of_date) ### UPDATE, as needed
+}
+
+
+ll <- ll %>% 
+  mutate(across(c(country, adm1), \(x) str_to_title(x))) # standardize capitalization
+```
+
+
+```{r key-dates}
+# define key dates
+## as of date: aggregate data
+if ((params$as_of_date == Sys.Date()) 
+    & now() < ymd_hms(glue("{Sys.Date()} 17:00:00"))) {
+  agg_date <- params$as_of_date - days(1)
+} else {
+  agg_date <- params$as_of_date
+}
+
+## as of date: line list data
+if ((as_date(max(ll$date_last_updated, na.rm = TRUE)) == Sys.Date()) &
+    now() < ymd_hms(glue("{Sys.Date()} 17:00:00"))) {
+  ll_date <- as_date(max(ll$date_last_updated) - days(1))
+} else {
+  ll_date <- as_date(max(ll$date_last_updated))
+}
+
+## start of current epi week 
+this_week <- floor_date(params$as_of_date, "week", week_start = 1)
+
+## start of latest complete epi week 
+latest_complete_week <- this_week - weeks(1)
+
+## start of preceding complete epi week (used for comparison)
+preceding_complete_week <- latest_complete_week - weeks(1)
+```
+
+
+<!-- overview section -->
+
+```{r, results = 'asis'}
+# knit the document and save the character output to an object
+res <- knitr::knit_child(
+  "report_components/1_overview.Rmd",
+  quiet = TRUE
+  )
+
+# Cat the object to make it render in your main document
+cat(res, sep = '\n')
+```
+
+
+<!-- global situation (aggregate data only) -->
+
+```{r, results = 'asis'}
+# knit the document and save the character output to an object
+res <- knitr::knit_child(
+  "report_components/2_1_1_epicurves.Rmd",
+  quiet = TRUE
+  )
+
+# Cat the object to make it render in your main document
+cat(res, sep = '\n')
+```
+
+
+<!-- epicurves by country --> 
+
+```{r, results = 'asis'}
+# knit the document and save the character output to an object
+res <- knitr::knit_child(
+  "report_components/2_1_2_epicurve_by_country.Rmd",
+  quiet = TRUE
+  )
+
+# Cat the object to make it render in your main document
+cat(res, sep = '\n')
+```
+
+
+<!-- epicurves by administrative region (level 1) --> 
+
+```{r, results = 'asis', eval=(params$adm_level == "adm1")}
+# knit the document and save the character output to an object
+res <- knitr::knit_child(
+  "report_components/2_1_3_epicurve_by_adm1.Rmd",
+  quiet = TRUE
+  )
+
+# Cat the object to make it render in your main document
+cat(res, sep = '\n')
+```
+
+
+<!-- recent epicurves -->
+
+```{r, results = 'asis'}
+# knit the document and save the character output to an object
+res <- knitr::knit_child(
+  "report_components/2_2_1_recent_trends.Rmd",
+  quiet = TRUE
+  )
+
+# Cat the object to make it render in your main document
+cat(res, sep = '\n')
+```
+
+
+<!-- recent epicurves: adm1 -->
+
+```{r, results = 'asis', eval=(params$adm_level == "adm1")}
+# knit the document and save the character output to an object
+res <- knitr::knit_child(
+  "report_components/2_2_2_recent_trends_adm1.Rmd",
+  quiet = TRUE
+  )
+
+# Cat the object to make it render in your main document
+cat(res, sep = '\n')
+```
+
+
+<!-- global situation maps -->
+
+```{r, results = 'asis'}
+# knit the document and save the character output to an object
+res <- knitr::knit_child(
+  "report_components/2_3_maps.Rmd",
+  quiet = TRUE
+  )
+
+# Cat the object to make it render in your main document
+cat(res, sep = '\n')
+```
+
+
+<!-- global situation tables: adm0  -->
+
+```{r, results = 'asis', eval=(params$adm_level == "adm0")}
+# knit the document and save the character output to an object
+res <- knitr::knit_child(
+  "report_components/2_4_1_tables.Rmd",
+  quiet = TRUE
+  )
+
+# Cat the object to make it render in your main document
+cat(res, sep = '\n')
+```
+
+
+<!-- global situation tables: adm1  -->
+
+```{r, results = 'asis', eval=(params$adm_level == "adm1")}
+# knit the document and save the character output to an object
+res <- knitr::knit_child(
+  "report_components/2_4_2_tables_adm1.Rmd",
+  quiet = TRUE
+  )
+
+# Cat the object to make it render in your main document
+cat(res, sep = '\n')
+```
+
+
+<!-- line list data (CRFs) -->
+
+<!-- compliance tables --> 
+
+```{r, results = 'asis'}
+# knit the document and save the character output to an object
+res <- knitr::knit_child(
+  "report_components/3_1_1_coverage.Rmd",
+  quiet = TRUE
+  )
+
+# Cat the object to make it render in your main document
+cat(res, sep = '\n')
+```
+
+
+<!-- INTERNAL: compliance tables --> 
+
+```{r, eval=params$is_internal, results = 'asis'}
+# knit the document and save the character output to an object
+res <- knitr::knit_child(
+  "report_components/3_1_2_coverage_internal.Rmd",
+  quiet = TRUE
+  )
+
+# Cat the object to make it render in your main document
+cat(res, sep = '\n')
+```
+
+<!-- trends -->
+
+```{r, results = 'asis'}
+# knit the document and save the character output to an object
+res <- knitr::knit_child(
+  "report_components/3_2_1_trends.Rmd",
+  quiet = TRUE
+  )
+
+# Cat the object to make it render in your main document
+cat(res, sep = '\n')
+```
+
+
+<!-- epicurves by onset date by country -->
+
+```{r, results = 'asis'}
+# knit the document and save the character output to an object
+res <- knitr::knit_child(
+  "report_components/3_2_2_epicurves_by_country.Rmd",
+  quiet = TRUE
+  )
+
+# Cat the object to make it render in your main document
+cat(res, sep = '\n')
+```
+
+
+<!-- epicurves by onset date by administrative region (level 1) -->
+
+```{r, results = 'asis', eval=(params$adm_level == "adm1")}
+# knit the document and save the character output to an object
+res <- knitr::knit_child(
+  "report_components/3_2_3_epicurves_by_adm1.Rmd",
+  quiet = TRUE
+  )
+
+# Cat the object to make it render in your main document
+cat(res, sep = '\n')
+```
+
+
+<!-- epicurves by onset date and by groups -->
+
+```{r, results = 'asis'}
+# knit the document and save the character output to an object
+res <- knitr::knit_child(
+  "report_components/3_2_4_epicurves_by_group.Rmd",
+  quiet = TRUE
+  )
+
+# Cat the object to make it render in your main document
+cat(res, sep = '\n')
+```
+
+
+
+<!-- case profile  -->
+
+```{r, results = 'asis'}
+# knit the document and save the character output to an object
+res <- knitr::knit_child(
+  "report_components/3_3_case_profile.Rmd",
+  quiet = TRUE
+  )
+
+# Cat the object to make it render in your main document
+cat(res, sep = '\n')
+```
+
+
+<!-- case profile (subgroup) -->
+
+```{r, results = 'asis'}
+# # knit the document and save the character output to an object 
+# res <- knitr::knit_child( 
+#   "report_components/3_4_case_profile_subgroup.Rmd", 
+#   quiet = TRUE 
+#   ) 
+#  
+# # Cat the object to make it render in your main document 
+# cat(res, sep = '\n') 
+```
+
+
+<!-- case profile (recent) -->
+
+```{r, results = 'asis'}
+# knit the document and save the character output to an object
+res <- knitr::knit_child(
+  "report_components/3_5_case_profile_recent.Rmd",
+  quiet = TRUE
+  )
+
+# Cat the object to make it render in your main document
+cat(res, sep = '\n')
+```
+
+
+<!-- symptoms -->
+
+```{r, results = 'asis'}
+# knit the document and save the character output to an object
+res <- knitr::knit_child(
+  "report_components/3_6_symptoms.Rmd",
+  quiet = TRUE
+  )
+
+# Cat the object to make it render in your main document
+cat(res, sep = '\n')
+```
+
+
+<!-- projections -->
+
+```{r, results = 'asis'}
+# # knit the document and save the character output to an object
+# res <- knitr::knit_child(
+#   "report_components/4_projections.Rmd",
+#   quiet = TRUE
+#   )
+# 
+# # Cat the object to make it render in your main document
+# cat(res, sep = '\n')
+```
+
+
+<!-- region in focus -->
+
+```{r, results = 'asis'}
+# # knit the document and save the character output to an object
+# res <- knitr::knit_child(
+#   "report_components/5_region_in_focus.Rmd",
+#   quiet = TRUE
+#   )
+# 
+# # Cat the object to make it render in your main document
+# cat(res, sep = '\n')
+```
+
+
+<!-- end sections -->
+
+```{r, results = 'asis'}
+# knit the document and save the character output to an object
+res <- knitr::knit_child(
+  "report_components/6_final_sections.Rmd",
+  quiet = TRUE
+  )
+
+# Cat the object to make it render in your main document
+cat(res, sep = '\n')
+```

@@ -1,0 +1,9 @@
+---
+output: html_document
+---
+
+### Short term projections
+
+```{r, echo=TRUE, fig.height=15, fig.width=10, context = 'render'}
+### placeholder
+```

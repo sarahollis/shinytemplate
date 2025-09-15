@@ -1,0 +1,242 @@
+---
+output: html_document
+---
+
+```{r}
+reg <- agg %>% 
+  filter(str_detect(who_region, "SEAR")) %>% 
+  pull(iso3) %>% 
+  unique()
+
+names_reg <- phifunc::pull_pop_data() %>% 
+  filter(iso3 %in% reg) %>% 
+  pull(report_country)
+
+agg_reg <- agg %>% 
+  filter(iso3 %in% reg)
+
+ll_reg <- ll %>% 
+  filter(iso3 %in% reg)
+
+sex_reg <- table(tolower(ll_reg$gender))
+male_percent <- sex_reg[["male"]]/(sex_reg[["male"]] + sex_reg[["female"]])
+age_reg <- quantile(ll_reg$age_years, c(0.25, 0.5, 0.75), na.rm = TRUE)
+
+ll_reg_children <- ll_reg %>% 
+  filter(age_years < 18)
+
+ll_reg_young_children <- ll_reg %>% 
+  filter(age_years < 5)
+```
+
+# XX Region in Focus {#hist .tabset .tabset-fade .tabset-pills} 
+
+<!-- text describing unique characteristics of outbreak in region --> 
+
+As of `r format(agg_date, '%d %B %Y')`, there have been **`r scales::comma(sum(agg_reg$new_cases, na.rm = TRUE))` confirmed cases** of mpox reported in <!--these countries -->the region and **`r scales::comma(sum(agg_reg$new_death, na.rm = TRUE))` deaths.** These represent **`r scales::percent(sum(agg_reg$new_cases, na.rm = TRUE) / sum(agg$new_cases, na.rm = TRUE))`** of global cases and **`r scales::percent(sum(agg_reg$new_death, na.rm = TRUE) / sum(agg$new_death, na.rm = TRUE))`** of global deaths, respecitvely. In addition, **`r scales::comma(nrow(ll_reg))` (`r scales::percent(nrow(ll_reg)/sum(agg_reg$new_cases, na.rm = TRUE))` of all cases)** detailed cases have been reported to WHO. 
+
+Of those cases with detailed data:
+
+- **`r scales::comma(sex_reg[["male"]])` male cases (`r scales::percent(male_percent, 0.1)`)** and **`r scales::comma(sex_reg[["female"]])` female cases (`r scales::percent(1 - male_percent, 0.1)`)** have been reported
+ 
+- The median age is **`r round(age_reg[["50%"]], 0)` (IQR: `r round(age_reg[["25%"]], 0)` - `r round(age_reg[["75%"]], 0)`).**
+
+- Of the **`r scales::comma(nrow(filter(ll_reg, !is.na(age_years))))`** cases where age was available, there were **`r nrow(ll_reg_children)` (`r scales::percent(nrow(ll_reg_children) / nrow(filter(ll_reg, !is.na(age_years))), 0.1)` of total)** cases reported aged **0-17**, out of which **`r nrow(ll_reg_young_children)` (`r scales::percent(nrow(ll_reg_young_children) / nrow(filter(ll_reg, !is.na(age_years))), 0.1)` of total)** were aged **0-4.** 
+
+<!--Trends from these countries -->Regional trends are shown below:
+
+## Epidemic curve by date of notification (cases)
+
+Epidemic curve shown for cases reported up to `r format(ceiling_date(latest_complete_week, "week", week_start = 7), '%d %b %Y')` to avoid showing incomplete weeks of data.
+
+```{r}
+vis_agg_epicurve(agg_reg %>% 
+                   filter(date_reported < ceiling_date(latest_complete_week, unit = "week", week_start = 7)), ### UPDATE, as needed
+    fill_by = "country", by_week = TRUE) +
+    guides(fill = guide_legend(nrow = 2, byrow = TRUE)) 
+```
+
+
+```{r, eval=params$download_button}
+agg_reg %>% 
+  filter(date_reported < ceiling_date(latest_complete_week, unit = "week", week_start = 7)) %>% ### UPDATE, as needed
+  mutate(who_region_long = relabel_who(who_region)) %>% 
+  relocate(who_region_long, .after = who_region) %>% 
+  arrange(country, date_reported) %>% ### UPDATE, as needed
+  download_this(
+    output_name = "Epicurve by date of notification - XX Region",
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save",
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```
+
+
+## Epidemic curve by date of notification (deaths)
+
+Epidemic curve shown for deaths reported up to `r format(ceiling_date(latest_complete_week, "week", week_start = 7), '%d %b %Y')` to avoid showing incomplete weeks of data.
+
+```{r}
+death_reg <- agg_reg %>% 
+  group_by(country) %>% 
+  arrange(date_reported) %>% ### UPDATE, as needed
+  mutate(
+    new_deaths = total_deaths - lag(total_deaths), ### UPDATE, as needed
+    new_deaths = ifelse(is.na(new_deaths), 0, new_deaths) ### UPDATE, as needed
+  ) 
+
+# identify instances where deaths were retroactively adjusted downwards 
+neg_df <- death_reg %>% 
+  filter(new_deaths < 0)
+
+# for each country, identify date before the first death was reported
+first_death_reg <- death_reg %>% 
+  group_by(country) %>% 
+  filter(total_deaths == 0) %>% 
+  slice(n())
+
+# initialize adjusted df 
+adjusted_df <- data.frame()
+
+if (nrow(neg_df) > 0) {
+
+  for (i in 1:nrow(neg_df)) {
+    
+    cname <- neg_df$country[[i]] # define country 
+    
+    first_death_date <- first_death_reg %>% filter(country == cname) %>% pull(date) # date before first death reported
+    
+    neg_date <- neg_df$date[[i]] # date on which deaths were retracted
+    
+    neg_cases <- neg_df$new_deaths[[i]] %>% abs() # number of deaths retracted
+    
+    df <- death_reg %>% 
+      filter(
+        country == cname, 
+        date_reported >= first_death_date # we're only interested in dates after first death reported
+      )
+    
+    if (first_death_date < neg_date) { # if first death is reported before deaths are retracted (most likely)...
+      
+      df <- df %>% 
+        mutate(
+          total_deaths = case_when(
+            date_reported == first_death_date ~ 0,
+            date_reported < neg_date ~ total_deaths - neg_cases,
+            TRUE ~ total_deaths
+          ),
+          new_deaths = total_deaths - lag(total_deaths), # recalculate `new death` based on adjusted `total death`
+          new_deaths = ifelse(is.na(new_deaths), 0, new_deaths) 
+        )
+      
+    }
+    
+    if (neg_date < first_death_date) { # if first death comes after retroactive downward adjustment (less likely)...
+    
+    df <- df %>% 
+      mutate(
+        new_deaths = total_deaths - lag(total_deaths), # calculate`total death`
+        new_deaths = ifelse(is.na(new_deaths), 0, new_deaths) 
+        )
+    
+    }
+    
+    adjusted_df <- rbind(adjusted_df, df)
+    
+  }
+  
+  death_reg %<>% 
+  filter(!country %in% neg_df$country) %>% # filter out countries which retroactively reduced deaths
+  rbind(adjusted_df) %>% # append updated calculations to df
+  filter(new_deaths != 0) 
+  
+}
+
+death_reg %>% 
+  filter(date_reported <= ceiling_date(latest_complete_week, unit = "week", week_start = 7)) %>%
+  vis_agg_epicurve(fill_by = "country", by_week = TRUE, var = "new_deaths") + ### UPDATE, as needed
+  guides(fill = guide_legend(nrow = 2, byrow = TRUE)) 
+```
+
+
+```{r, eval=params$download_button}
+agg_reg %>% 
+  filter(date_reported <= ceiling_date(latest_complete_week, unit = "week", week_start = 7)) %>% ### UPDATE, as needed
+  mutate(who_region_long = relabel_who(who_region)) %>% 
+  relocate(who_region_long, .after = who_region) %>% 
+  arrange(country, date_reported) %>% ### UPDATE, as needed
+  download_this(
+    output_name = "Epicurve by date of notification - XX Region",
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save",
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```
+
+
+## Epidemic curve by date of onset 
+
+This epidemic curve is shown for those cases with detailed case data, giving date of onset.
+
+```{r, fig.height=12}
+vis_ll_epicurve(ll_reg, fill_by = "date_type", facet_by = "country",
+                free_y = FALSE, facet_cols = 1, by_week = TRUE)
+```
+
+```{r, eval=params$download_button}
+vis_ll_epicurve(ll_reg, return_data = TRUE) %>% 
+  filter(case_class == "CONFIRMED") %>% 
+  group_by(country, iso3, who_region, who_region_long, date, date_type) %>% 
+  summarise(cases = n()) %>% 
+  arrange(country, date) %>% 
+  download_this(
+    output_name = "Epicurve by date of onset - XX Region ",
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save",
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```
+
+
+## Age-sex pyramid
+
+```{r}
+vis_agesex(ll_reg)
+```
+
+
+```{r, eval=params$download_button}
+vis_agesex(ll_reg, return_data = TRUE) %>%
+  na.omit() %>% 
+  mutate(n = abs(n)) %>% 
+  rename(sex = gender,
+         cases = n) %>% 
+  arrange(desc(sex)) %>% 
+  download_this(
+    output_name = "DISEASE X  cases age-sex pyramid - XX Region ",
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save",
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```
+
+# {.unlisted .unnumbered}
+&nbsp;
+
+***

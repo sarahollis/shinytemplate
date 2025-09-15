@@ -1,0 +1,15 @@
+TODO
+- country template for agg/linelist
+- add SQL views and pipelines to git
+- add segregated table examples with views
+- proofread xmartpull
+
+- checklist for data flow
+- flow diagram of how data works on one-two page doc
+- script to validate aggregate/linelist data
+
+- generalise functions to allow to work with other variable names
+- setting up projection pipeline for epinow2
+
+- projections pipeline
+- maps pipeline

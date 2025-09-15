@@ -1,0 +1,100 @@
+---
+output: html_document
+---
+
+```{r}
+ll_recent <- ll %>% 
+  filter(date_onset >= recent_start) ### UPDATE, as needed
+
+gender_recent <- ll_recent %>% 
+  filter(gender %in% c("MALE", "FEMALE")) %>% 
+  pull(gender) %>% 
+  table()
+```
+
+## Case profile (recent cases) {.tabset .tabset-pills .tabset-fade}
+
+This section of the report pertains specifically to the most recent twelve weeks of the outbreak, and case report forms that were reported in that time period (`r format(recent_start, '%d %b %Y')` - `r format(ceiling_date(latest_complete_week, unit = 'weeks', week_start = 7), '%d %b %Y')`). 
+
+In the last twelve weeks:
+
+- Of all cases with available information in the recent period, **`r percent(gender_recent[["MALE"]] / sum(gender_recent))` (`r comma(gender_recent[["MALE"]])` / `r comma(sum(gender_recent))`) of cases were male**.
+
+### Demographic information
+
+```{r, context = 'render'}
+# prepare data
+count_df <- vis_ll_epicurve(ll_recent, return_data = TRUE) %>%
+  select(health_worker, travel_history, hospitalised, icu, outcome)
+
+case_prof_df <- process_case_profile(count_df) 
+
+# format table
+case_prof_df %>%
+  gt(case_prof_df, rowname_col = " ") %>%
+  tab_header(title = "Case profiles",
+             glue::glue("From {format(recent_start, '%B %d %Y')} to {format(max(ll$date_last_updated), '%B %d %Y')}")) %>%
+  tab_spanner(label = "Reported values", columns = c("Yes", "No")) %>%
+  theme_who_gt() %>%
+  fmt_percent(ends_with("_pct"), decimals = 1) %>%
+  fmt_number(
+    columns = c(2:3),
+    decimals = 0
+  ) %>% 
+  cols_merge_n_pct(col_n = Yes, col_pct = Yes_pct, autohide = TRUE) %>%
+  cols_merge_n_pct(col_n = No, col_pct = No_pct, autohide = TRUE) %>%
+  tab_footnote(
+    footnote = "May be hospitalised for isolation or medical treatment",
+    locations = cells_stub(rows = "Hospitalised")
+  ) %>%
+  tab_footnote(
+    footnote = "Note given true proportions of variables, yes reporting may be common than no reporting",
+    locations = cells_column_spanners()
+  )
+```
+
+<br>
+<br>
+
+```{r, eval=params$download_button}
+case_prof_df %>%
+  download_this(
+    output_name = "DISEASE X recent case profiles",
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save",
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```
+
+
+### Age-sex pyramid
+
+```{r , context = 'render'}
+vis_agesex(ll_recent) 
+```
+
+```{r, eval=params$download_button}
+vis_agesex(ll_recent, return_data = TRUE) %>%
+  ungroup() %>%
+  mutate(n = abs(n)) %>%
+  rename(sex = gender,
+         cases = n) %>%
+  arrange(desc(sex)) %>%
+  download_this(
+    output_name = "DISEASE X recent cases age-sex pyramid",
+    output_extension = ".csv",
+    button_label = "Download data as csv",
+    button_type = "primary",
+    has_icon = TRUE,
+    icon = "fa fa-save",
+    csv2 = FALSE,
+    self_contained = TRUE
+  )
+```
+
+<br>
+<br>
